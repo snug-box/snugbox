@@ -62,6 +62,25 @@ func shop() (*testbox.Box, *testbox.Workload) {
 	return b, app
 }
 
+func TestStartupCompletesAfterFirstAnalysis(t *testing.T) {
+	box, _ := shop()
+	clk := &fakeClock{now: time.Date(2026, 10, 31, 9, 0, 0, 0, time.UTC)}
+	d := newTestDaemon(t, box, clk)
+	ctx, cancel := context.WithTimeout(t.Context(), 5*time.Second)
+	defer cancel()
+	called := false
+	err := d.Run(ctx, func() {
+		called = true
+		if d.Result() == nil || !d.warn.loaded {
+			t.Error("startup completed before the first analysis and warning history")
+		}
+		cancel()
+	})
+	if err != nil || !called {
+		t.Fatalf("afterStartup called %v, run error %v", called, err)
+	}
+}
+
 // run samples the box every 10 seconds for d, letting step change it first.
 func run(t *testing.T, d *Daemon, clk *fakeClock, dur time.Duration, step func(i int)) {
 	t.Helper()

@@ -32,6 +32,9 @@ async function main() {
     });
     const page = await context.newPage();
     page.on("pageerror", (err) => errors.push(err.message));
+    page.on("console", (message) => {
+      if (message.type() === "error") errors.push(message.text());
+    });
     page.on("response", (res) => {
       if (res.status() >= 400)
         errors.push(res.status() + " " + new URL(res.url()).pathname);

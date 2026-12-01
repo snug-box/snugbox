@@ -15,6 +15,20 @@ const number = (n, digits = 2) =>
 const gib = (n) => (n == null ? "Unavailable" : number(n / 2 ** 30) + " GiB");
 const mib = (n) => (n == null ? "Unavailable" : number(n / 2 ** 20) + " MiB");
 const pct = (n) => (n == null ? "Unavailable" : number(n * 100, 1) + "%");
+function observedWindow(seconds) {
+  if (seconds == null) return "Unavailable";
+  for (const [scale, unit] of [
+    [86400, "day"],
+    [3600, "hour"],
+    [60, "minute"],
+    [1, "second"],
+  ]) {
+    if (seconds >= scale || scale === 1) {
+      const amount = number(seconds / scale);
+      return amount + " " + unit + (amount === "1" ? "" : "s");
+    }
+  }
+}
 const stamp = (t) =>
   t
     ? new Date(t).toISOString().replace("T", " ").slice(0, 19) + " UTC"
@@ -158,7 +172,7 @@ function overview(a) {
          .join(" ") || a.headline
      : confidence(a),
  )}</p><div class="actions">${anchor(change, { view: "flow", stage: a.advice.withheld ? "guards" : "size" }, "button")}</div></div>
- <div class="grid">${metric("Snug size", gib(e.snug_bytes), "Need, headroom and cache", { view: "sizing" })}${metric("Observed window", number(a.window_seconds / 86400, 2) + " days", number(a.samples) + " samples", { view: "timeline" })}${metric("Confidence", e.confidence, pct(e.coverage) + " coverage", { view: "sizing", part: "confidence" })}</div>
+ <div class="grid">${metric("Snug size", gib(e.snug_bytes), "Need, headroom and cache", { view: "sizing" })}${metric("Observed window", observedWindow(a.window_seconds), number(a.samples) + " samples", { view: "timeline" })}${metric("Confidence", e.confidence, pct(e.coverage) + " coverage", { view: "sizing", part: "confidence" })}</div>
  ${panel("Would this plan cover the next backup?", `<p>Compare the frozen estimate with the later workload, down to the deciding minute.</p>${anchor("Open candidate check", { view: "candidate" }, "button secondary")}`)}`;
 }
 function sizing(a) {

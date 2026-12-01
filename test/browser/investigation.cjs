@@ -58,6 +58,7 @@ async function main() {
     const goGiB = (n) =>
       (n / 2 ** 30).toLocaleString("en-US", { maximumFractionDigits: 2 }) +
       " GiB";
+    await page.getByRole("link", { name: /Observed window 14 days / }).waitFor();
     assert(
       (await page.locator("#view").innerText()).includes(
         goGiB(cli.estimate.snug_bytes),

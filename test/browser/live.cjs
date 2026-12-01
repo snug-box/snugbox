@@ -61,6 +61,9 @@ async function main() {
         .getByRole("heading", { name: "Keep watching before changing plans." })
         .waitFor();
       await page
+        .getByRole("link", { name: /Observed window 1 minute / })
+        .waitFor();
+      await page
         .getByRole("link", { name: "Sizing evidence", exact: true })
         .first()
         .click();

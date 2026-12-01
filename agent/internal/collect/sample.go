@@ -16,8 +16,9 @@ import (
 // is left out; the next Discover drops it.
 func (c *Collector) Sample(now time.Time) model.Sample {
 	s := model.Sample{Time: now, Box: c.sampleBox(), Workloads: make(map[string]model.Usage, len(c.workloads))}
+	counters := make(kernel.Stat, 72)
 	for id, dir := range c.cgroupDir {
-		if u, ok := c.sampleCgroup(dir); ok {
+		if u, ok := c.sampleCgroup(dir, counters); ok {
 			s.Workloads[id] = u
 		}
 	}
@@ -76,7 +77,7 @@ func (c *Collector) sampleBox() model.BoxUsage {
 	return b
 }
 
-func (c *Collector) sampleCgroup(dir string) (model.Usage, bool) {
+func (c *Collector) sampleCgroup(dir string, st kernel.Stat) (model.Usage, bool) {
 	var u model.Usage
 	raw, err := c.read(path.Join(dir, "memory.current"))
 	if err != nil {
@@ -88,7 +89,7 @@ func (c *Collector) sampleCgroup(dir string) (model.Usage, bool) {
 	if raw, err := c.read(path.Join(dir, "memory.stat")); err != nil {
 		c.gap("memory.stat", err)
 	} else {
-		st, _ := kernel.ParseStat(raw)
+		st.Parse(raw)
 		u.Anon = st.Get("anon")
 		u.Shmem = st.Get("shmem")
 		u.ActiveFile = st.Get("active_file")
@@ -109,9 +110,9 @@ func (c *Collector) sampleCgroup(dir string) (model.Usage, bool) {
 	if raw, err := c.read(path.Join(dir, "memory.events")); err != nil {
 		c.gap("memory.events", err)
 	} else {
-		ev, _ := kernel.ParseStat(raw)
-		u.OOMKills = ev.Get("oom_kill")
-		u.HighEvents = ev.Get("high")
+		st.Parse(raw)
+		u.OOMKills = st.Get("oom_kill")
+		u.HighEvents = st.Get("high")
 	}
 	if raw, err := c.read(path.Join(dir, "memory.pressure")); err != nil {
 		c.gap("memory.pressure per workload (Linux 4.20)", err)
@@ -131,7 +132,8 @@ func (c *Collector) sampleCgroup(dir string) (model.Usage, bool) {
 	// cpu.stat is there whether or not the cpu controller is on. Only the
 	// idle check needs it, so a box without it loses nothing else.
 	if raw, err := c.read(path.Join(dir, "cpu.stat")); err == nil {
-		if st, _ := kernel.ParseStat(raw); st.Has("usage_usec") {
+		st.Parse(raw)
+		if st.Has("usage_usec") {
 			u.CPU, u.HasCPU = time.Duration(min(st.Get("usage_usec"), uint64(math.MaxInt64/1000)))*time.Microsecond, true
 		}
 	}
