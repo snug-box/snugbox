@@ -133,8 +133,14 @@ func (c *Collector) sampleCgroup(dir string, st kernel.Stat) (model.Usage, bool)
 	// idle check needs it, so a box without it loses nothing else.
 	if raw, err := c.read(path.Join(dir, "cpu.stat")); err == nil {
 		st.Parse(raw)
-		if st.Has("usage_usec") {
-			u.CPU, u.HasCPU = time.Duration(min(st.Get("usage_usec"), uint64(math.MaxInt64/1000)))*time.Microsecond, true
+		if usage, ok := st["usage_usec"]; ok {
+			const maxCPUUsec = math.MaxInt64 / 1000
+			u.HasCPU = true
+			if usage <= maxCPUUsec {
+				u.CPU = time.Duration(usage) * time.Microsecond
+			} else {
+				u.CPU = maxCPUUsec * time.Microsecond
+			}
 		}
 	}
 	return u, true
