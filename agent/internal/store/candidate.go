@@ -47,6 +47,9 @@ func (s *Store) CandidateEvidence(ctx context.Context, w investigate.Window, cut
 		}
 		m.Start = time.Unix(t, 0).UTC()
 		m.End = m.Start.Add(time.Minute)
+		if uncal.Int64 < 0 || peak.Int64 < 0 || comp.Int64 < 0 {
+			return e, errors.New("negative memory in retained candidate evidence")
+		}
 		m.UncalibratedHotQ99 = uint64(uncal.Int64)
 		complete := peak.Valid && comp.Valid && guards.Valid && uncal.Valid
 		// A trailing rise could have started before the proposal existed.
@@ -83,6 +86,9 @@ func (s *Store) CandidateEvidence(ctx context.Context, w investigate.Window, cut
 		return e, err
 	}
 	e.Coverage = min(1, float64(e.Samples)/float64(e.Expected))
+	if err := s.hostGuards(ctx, &e, cutoff, time.Unix(end, 0)); err != nil {
+		return e, err
+	}
 	if e.Decisive == nil {
 		e.ModelKnown = false
 		e.GuardKnown = false
@@ -90,7 +96,7 @@ func (s *Store) CandidateEvidence(ctx context.Context, w investigate.Window, cut
 	}
 	u := model.Size(all, model.History{Now: w.To}).Upward
 	if e.Guard == nil && u.Swapping() {
-		e.Guard = &candidate.Guard{At: w.From, Reason: "Swap-in occurred in at least half of the observed intervals."}
+		e.Guard = &candidate.Guard{At: w.From, To: w.To, Reason: "Swap-in occurred in at least half of the observed intervals."}
 	}
 	if e.Guard == nil && u.Pressure() {
 		e.Guard = &candidate.Guard{At: w.From, To: w.To, Reason: "Full memory pressure exceeded the model threshold during the observed window."}
@@ -115,4 +121,54 @@ func (s *Store) CandidateEvidence(ctx context.Context, w investigate.Window, cut
 	view, err := s.Timeline(ctx, e.Decisive.Window, nil, cadence)
 	e.Selection = view.Selected
 	return e, err
+}
+
+// RecordCandidateGuards preserves the model's host-wide assessment, including
+// since-boot pressure and undated OOMs that a later minute cannot reconstruct.
+func (s *Store) RecordCandidateGuards(ctx context.Context, at time.Time, u model.Upward, known bool) error {
+	var reason string
+	switch {
+	case u.Kills():
+		reason = "The host audit recorded recent or undated out-of-memory kills."
+	case u.Pressure():
+		reason = "The host audit recorded sustained memory pressure."
+	case u.Swapping():
+		reason = "The host audit recorded repeated swap-in."
+	}
+	_, err := s.db.ExecContext(ctx, "INSERT OR IGNORE INTO candidate_guard(t,reason,known) VALUES(?,?,?)", at.Unix(), reason, known)
+	return err
+}
+
+func (s *Store) hostGuards(ctx context.Context, e *candidate.Evidence, cutoff, end time.Time) error {
+	// Allow an analysis on the watcher's five-minute schedule to span the
+	// start of a short critical window. Exclude all pre-proposal analyses.
+	const freshness = 6 * time.Minute
+	since := max(e.From.Add(-freshness).Unix(), cutoff.Unix()+1)
+	const query = `SELECT t,reason,known FROM candidate_guard WHERE t>=
+		COALESCE((SELECT MAX(t) FROM candidate_guard WHERE t>=? AND t<=?),?) AND t<? ORDER BY t`
+	rows, err := s.db.QueryContext(ctx, query, since, e.From.Unix(), e.From.Unix(), end.Unix())
+	if err != nil {
+		return err
+	}
+	defer rows.Close()
+	last := e.From
+	seen := false
+	for rows.Next() {
+		var t int64
+		var reason string
+		var known bool
+		if err := rows.Scan(&t, &reason, &known); err != nil {
+			return err
+		}
+		at := time.Unix(t, 0).UTC()
+		e.GuardKnown = e.GuardKnown && known && at.Sub(last) <= freshness
+		if reason != "" && e.Guard == nil {
+			start := max(t, e.From.Unix()) / 60 * 60
+			e.Guard = &candidate.Guard{At: time.Unix(max(start, e.From.Unix()), 0).UTC(), To: time.Unix(min(start+60, e.To.Unix()), 0).UTC(), Reason: reason + " Recorded at " + at.Format(time.RFC3339) + "."}
+		}
+		last = at
+		seen = true
+	}
+	e.GuardKnown = e.GuardKnown && seen && end.Sub(last) <= freshness
+	return rows.Err()
 }

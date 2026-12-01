@@ -3,9 +3,11 @@ package cli
 import (
 	"encoding/json"
 	"fmt"
+	"math"
 	"time"
 
 	"github.com/spf13/cobra"
+
 	"snugbox.dev/snugbox/agent/internal/investigate"
 	"snugbox.dev/snugbox/agent/internal/report"
 )
@@ -49,7 +51,11 @@ func newHistory(e *env) *cobra.Command {
 			}
 			view.Previous = &old
 			if old.Selected != nil && current.Selected != nil {
-				d := int64(current.Selected.HostHard) - int64(old.Selected.HostHard)
+				nowBytes, previousBytes := current.Selected.HostHard, old.Selected.HostHard
+				if nowBytes > math.MaxInt64 || previousBytes > math.MaxInt64 {
+					return fmt.Errorf("host memory exceeds the signed byte range")
+				}
+				d := int64(nowBytes) - int64(previousBytes)
 				view.HostHardChange = &d
 			}
 		}

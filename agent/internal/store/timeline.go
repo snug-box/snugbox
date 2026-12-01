@@ -27,7 +27,7 @@ func (s *Store) Timeline(ctx context.Context, window investigate.Window, at *tim
 	if err != nil {
 		return out, err
 	}
-	defer tx.Rollback()
+	defer func() { _ = tx.Rollback() }()
 	var first sql.NullInt64
 	if err := tx.QueryRowContext(ctx, "SELECT MIN(t) FROM box_10s").Scan(&first); err != nil {
 		return out, err

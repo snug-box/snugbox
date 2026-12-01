@@ -10,4 +10,5 @@ import (
 //go:embed web
 var files embed.FS
 
+// Assets serves the embedded investigation files from their web root.
 func Assets() fs.FS { f, _ := fs.Sub(files, "web"); return f }

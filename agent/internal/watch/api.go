@@ -7,10 +7,11 @@ import (
 	"net"
 	"net/http"
 	"slices"
-	"snugbox.dev/snugbox/agent/internal/candidate"
-	"snugbox.dev/snugbox/agent/internal/investigate"
 	"strconv"
 	"time"
+
+	"snugbox.dev/snugbox/agent/internal/candidate"
+	"snugbox.dev/snugbox/agent/internal/investigate"
 
 	"snugbox.dev/snugbox/agent/internal/localapi"
 	"snugbox.dev/snugbox/agent/internal/version"
@@ -194,21 +195,6 @@ func (d *Daemon) handleCandidateEvidence(w http.ResponseWriter, r *http.Request)
 	if err != nil {
 		d.writeError(w, 500, err.Error())
 		return
-	}
-	if latest := d.Result(); latest != nil && !cutoff.IsZero() && !latest.Ended.Before(from) && latest.Ended.Before(to) && e.Guard == nil {
-		u := latest.Estimate.Upward
-		var reason string
-		switch {
-		case u.Kills():
-			reason = "The original host's latest audit reports recent or undated out-of-memory kills."
-		case u.Pressure():
-			reason = "The original host's latest audit reports sustained memory pressure."
-		case u.Swapping():
-			reason = "The original host's latest audit reports repeated swap-in."
-		}
-		if reason != "" {
-			e.Guard = &candidate.Guard{At: latest.Ended, Reason: reason}
-		}
 	}
 	d.writeJSON(w, 200, e)
 }

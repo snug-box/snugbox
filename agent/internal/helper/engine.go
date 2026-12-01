@@ -118,16 +118,18 @@ type change struct {
 
 // view is a transaction as the journal tells it.
 type view struct {
-	id       string
-	fix      *helperv1.Fix
-	state    helperv1.State
-	started  time.Time
-	since    time.Time
-	reason   string
-	manifest string
-	cgroups  []string
-	autoUndo bool
-	changes  []change
+	id            string
+	fix           *helperv1.Fix
+	state         helperv1.State
+	started       time.Time
+	since         time.Time
+	reason        string
+	manifest      string
+	cgroups       []string
+	autoUndo      bool
+	undoActor     string
+	verifyStarted time.Time
+	changes       []change
 }
 
 func (e *Engine) views() []*view {
@@ -156,6 +158,10 @@ func (e *Engine) views() []*view {
 			v.reason = ""
 		}
 		switch en.State {
+		case "verifying":
+			v.verifyStarted = en.Time
+		case "undoing":
+			v.undoActor = en.By
 		case "approved":
 			var d approvedData
 			if json.Unmarshal(en.Data, &d) == nil {
@@ -186,7 +192,10 @@ func (e *Engine) find(id string) *view {
 
 func (v *view) proto() *helperv1.Transaction {
 	t := &helperv1.Transaction{Id: v.id, Fix: v.fix, State: v.state, Started: timestamppb.New(v.started),
-		StateSince: timestamppb.New(v.since), Cgroups: v.cgroups, Reason: v.reason, AutoUndo: v.autoUndo}
+		StateSince: timestamppb.New(v.since), Cgroups: v.cgroups, Reason: v.reason, AutoUndo: v.autoUndo, UndoActor: v.undoActor}
+	if !v.verifyStarted.IsZero() {
+		t.VerifyStarted = timestamppb.New(v.verifyStarted)
+	}
 	for _, c := range v.changes {
 		t.Changes = append(t.Changes, &helperv1.Change{Target: c.Target, OldValue: c.Old, NewValue: c.New, File: c.File, Manual: c.Manual})
 	}

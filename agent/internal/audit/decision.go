@@ -12,6 +12,7 @@ type GuardSignals struct {
 	Pressure, OOM, Swap bool
 }
 
+// GuardSignals reports which pressure, OOM and swap observations were readable.
 func (r *Result) GuardSignals() GuardSignals {
 	g := GuardSignals{Pressure: r.Estimate.Upward.PressureBasis > 0, OOM: r.Summary.Samples > 0, Swap: r.Estimate.Upward.Intervals > 0}
 	for _, gap := range r.Gaps {

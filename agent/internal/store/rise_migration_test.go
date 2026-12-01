@@ -45,6 +45,9 @@ func TestUpgradeReplaysOnlyCompleteLegacyMinutes(t *testing.T) {
 			t.Fatal(err)
 		}
 		// Recreate the real v6 table before running the migration chain.
+		if _, err := s.db.Exec("DROP TABLE candidate_guard"); err != nil {
+			t.Fatal(err)
+		}
 		for _, column := range []string{"evidence_start", "peak_sum", "peak_sampled", "guard_mask", "uncal_max", "cpu_max"} {
 			if _, err := s.db.Exec("ALTER TABLE box_1m DROP COLUMN " + column); err != nil {
 				t.Fatal(err)

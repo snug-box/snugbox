@@ -36,8 +36,9 @@ type minuteAcc struct {
 // The cohort survives an intermediate Flush in the same minute. A restart
 // that splits a minute leaves its peak comparison explicitly unknown.
 type minuteCohort struct {
-	t, start int64
-	summary  model.Summary
+	t, start        int64
+	currentMax      map[string]uint64
+	simultaneousMax uint64
 }
 
 type wlHourAcc struct {
@@ -275,8 +276,12 @@ func (r *Recorder) accumulate(ctx context.Context, tx *sql.Tx, s model.Sample, p
 	if r.minute == nil {
 		r.minute = &minuteAcc{t: minute, guardMask: 7, hasPSI: true}
 	}
-	if r.cohort.summary.Workloads == nil || r.cohort.t != minute {
-		r.cohort = minuteCohort{t: minute, start: s.Time.Unix(), summary: model.Summary{Workloads: make(map[string]model.WorkloadSummary)}}
+	if r.cohort.currentMax == nil {
+		r.cohort.currentMax = make(map[string]uint64, len(p.Workloads))
+	}
+	if r.cohort.t != minute || r.cohort.start == 0 {
+		clear(r.cohort.currentMax)
+		r.cohort.t, r.cohort.start, r.cohort.simultaneousMax = minute, s.Time.Unix(), 0
 	}
 	if r.hour != nil && r.hour.t != hour {
 		if err := r.flushHour(ctx, tx); err != nil {
@@ -297,11 +302,9 @@ func (r *Recorder) accumulate(ctx context.Context, tx *sql.Tx, s model.Sample, p
 	var peaked, uncal uint64
 	for id, wp := range p.Workloads {
 		if s.Workloads[id].HasPeak {
-			w := r.cohort.summary.Workloads[id]
-			w.CurrentMax = max(w.CurrentMax, wp.Current)
-			r.cohort.summary.Workloads[id] = w
-		}
-		if s.Workloads[id].HasPeak {
+			if wp.Current > r.cohort.currentMax[id] {
+				r.cohort.currentMax[id] = wp.Current
+			}
 			peaked += wp.Current
 		}
 		if wp.Pressured {
@@ -312,7 +315,7 @@ func (r *Recorder) accumulate(ctx context.Context, tx *sql.Tx, s model.Sample, p
 		}
 	}
 	m.peakCurMax = max(m.peakCurMax, peaked)
-	r.cohort.summary.PeakCurrentMax = max(r.cohort.summary.PeakCurrentMax, peaked)
+	r.cohort.simultaneousMax = max(r.cohort.simultaneousMax, peaked)
 	m.uncalMax = max(m.uncalMax, uncal)
 	m.riseMax = max(m.riseMax, r.rise.Add(s.Time, p.Total, p.StartupGrowth))
 	m.hasPSI = m.hasPSI && s.Box.HasPressure
@@ -412,12 +415,14 @@ func boolInt(b bool) int {
 
 func (r *Recorder) writeMinute(ctx context.Context, tx *sql.Tx) error {
 	m := r.minute
-	for id, w := range r.cohort.summary.Workloads {
-		u := r.prev.Workloads[id]
-		w.PeakAtEnd, w.Peak = u.HasPeak, u.Peak
-		r.cohort.summary.Workloads[id] = w
+	var peakSum, individualMax uint64
+	for id, u := range r.prev.Workloads {
+		if u.HasPeak {
+			peakSum += u.Peak
+			individualMax += r.cohort.currentMax[id]
+		}
 	}
-	peakSum, peakSampled := model.KernelPeaks(r.cohort.summary)
+	peakSampled := min(individualMax, r.cohort.simultaneousMax)
 	_, err := tx.ExecContext(ctx, `INSERT INTO box_1m (t, samples, hard_max, total_max, hot_max, cur_sum_max, peak_cur_max, rise_max,
 		psi_full_us, has_psi, swapin_intervals, intervals, swapin_bytes, oom_kills,evidence_start,peak_sum,peak_sampled,guard_mask,uncal_max,cpu_max)
 		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)

@@ -492,7 +492,10 @@ func changesFromHelper(ctx context.Context, helper *helperapi.Client) (localapi.
 	out := localapi.Changes{Helper: true, Read: time.Now()}
 	for _, tx := range txs {
 		c := localapi.Change{ID: tx.GetId(), Kind: helperapi.KindOf(tx.GetFix()), State: helperapi.StateName(tx.GetState()),
-			Started: tx.GetStarted().AsTime(), Since: tx.GetStateSince().AsTime(), Reason: tx.GetReason()}
+			Started: tx.GetStarted().AsTime(), Since: tx.GetStateSince().AsTime(), Reason: tx.GetReason(), UndoActor: tx.GetUndoActor()}
+		if tx.GetVerifyStarted() != nil {
+			c.VerifyStarted = tx.GetVerifyStarted().AsTime()
+		}
 		if tx.GetState() == helperv1.State_STATE_VERIFYING {
 			c.VerifyEnds = c.Since.Add(30 * time.Minute)
 		}

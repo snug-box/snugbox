@@ -6,14 +6,16 @@ import (
 	"time"
 )
 
+// MaxWindow bounds one timeline query.
 const MaxWindow = 30 * 24 * time.Hour
 
+// Window includes From and excludes To.
 type Window struct {
 	From time.Time `json:"from"`
 	To   time.Time `json:"to"`
 }
 
-// Windows include From and exclude To, so adjacent comparisons never overlap.
+// Validate checks the duration and precision supported by retained history.
 func (w Window) Validate() error {
 	if w.From.IsZero() || !w.To.After(w.From) || w.To.Sub(w.From) > MaxWindow {
 		return errors.New("choose a window longer than zero and at most 30 days")
@@ -24,6 +26,7 @@ func (w Window) Validate() error {
 	return nil
 }
 
+// Point contains host and workload memory observed at one time.
 type Point struct {
 	Time         time.Time `json:"time"`
 	HostHard     uint64    `json:"host_hard_bytes"`
@@ -31,6 +34,7 @@ type Point struct {
 	WorkloadHard *uint64   `json:"workload_hard_bytes,omitempty"`
 }
 
+// Contributor describes a workload recorded alongside a timeline point.
 type Contributor struct {
 	ID         string  `json:"id"`
 	Kind       string  `json:"kind"`
@@ -41,6 +45,7 @@ type Contributor struct {
 	Current    uint64  `json:"current_bytes"`
 }
 
+// Selection associates a point with the contributions retained at its resolution.
 type Selection struct {
 	Point
 	Contributors []Contributor `json:"contributors"`
@@ -48,6 +53,7 @@ type Selection struct {
 	Truncated    bool          `json:"truncated,omitempty"`
 }
 
+// Timeline combines bounded chart data, coverage and one detailed selection.
 type Timeline struct {
 	Window
 	Cadence    int64      `json:"cadence_seconds"`

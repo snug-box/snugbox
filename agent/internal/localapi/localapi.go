@@ -103,8 +103,10 @@ type Change struct {
 	Started time.Time `json:"started"`
 	Since   time.Time `json:"since"`
 	// Reason says why a fix was undone, reopened or failed.
-	Reason  string   `json:"reason,omitempty"`
-	Cgroups []string `json:"cgroups,omitempty"`
+	Reason        string    `json:"reason,omitempty"`
+	UndoActor     string    `json:"undo_actor,omitempty"`
+	VerifyStarted time.Time `json:"verify_started,omitzero"`
+	Cgroups       []string  `json:"cgroups,omitempty"`
 	// VerifyEnds is when the 30 minutes of verification end.
 	VerifyEnds time.Time `json:"verify_ends,omitzero"`
 	// Counted is true once a full day, nightly jobs included, has passed
@@ -279,6 +281,7 @@ func (c *Client) Live(ctx context.Context) (Live, error) {
 	return l, err
 }
 
+// Timeline reads synchronized observations from the local watcher.
 func (c *Client) Timeline(ctx context.Context, window investigate.Window, at *time.Time) (investigate.Timeline, error) {
 	q := url.Values{"from": {window.From.Format(time.RFC3339)}, "to": {window.To.Format(time.RFC3339)}}
 	if at != nil {
@@ -289,6 +292,7 @@ func (c *Client) Timeline(ctx context.Context, window investigate.Window, at *ti
 	return view, err
 }
 
+// CandidateEvidence reads the retained minutes and critical workload for one proposal.
 func (c *Client) CandidateEvidence(ctx context.Context, window investigate.Window, cutoff time.Time, workload string) (candidate.Evidence, error) {
 	q := url.Values{"from": {window.From.Format(time.RFC3339)}, "to": {window.To.Format(time.RFC3339)}, "cutoff": {cutoff.Format(time.RFC3339Nano)}, "workload": {workload}}
 	var evidence candidate.Evidence

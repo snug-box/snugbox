@@ -95,6 +95,9 @@ func TestSwapApplyAndUndo(t *testing.T) {
 	if v := h.e.find(tx); v.reason != "asked for with snugbox undo" {
 		t.Errorf("reason %q after a plain undo", v.reason)
 	}
+	if tx := h.e.find(tx).proto(); tx.GetUndoActor() != "root" || tx.GetVerifyStarted() == nil {
+		t.Fatalf("missing manual undo provenance: %v", tx)
+	}
 }
 
 // Blueprint section 16.2: undo never runs swapoff under pressure.
@@ -198,6 +201,9 @@ func TestServiceLimitsVerifyAndAutoUndo(t *testing.T) {
 	en := h.e.jr.Entries()
 	if last := en[len(en)-2]; last.State != "undoing" || last.By != "snugboxd" || !strings.Contains(last.Note, "restarted 2 times") {
 		t.Errorf("undo line: %+v", last)
+	}
+	if tx := h.e.find(tx).proto(); tx.GetUndoActor() != "snugboxd" || tx.GetVerifyStarted() == nil {
+		t.Fatalf("missing automatic undo provenance: %v", tx)
 	}
 }
 

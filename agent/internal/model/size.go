@@ -190,7 +190,7 @@ func windowConfidence(window time.Duration, coverage float64) Confidence {
 	}
 }
 
-// Compare only peaks of cgroups present together at the end. A retired
+// KernelPeaks compares only peaks of cgroups present together at the end. A retired
 // workload can contribute to the box's historical maximum, so also bound
 // the comparison by what the live cgroups individually reached.
 func KernelPeaks(s Summary) (peakSum, sampled uint64) {

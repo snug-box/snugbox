@@ -149,6 +149,7 @@ type Requirements struct {
 	Transfer uint64  `json:"transfer_bytes"`
 }
 
+// Requirements computes the observed capacities a plan must cover.
 func (c *Catalogue) Requirements(provider string, snug uint64, b Box) Requirements {
 	traffic := b.EgressMonthly
 	if prov, ok := c.Provider(provider); ok && prov.TransferCountsInbound {

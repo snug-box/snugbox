@@ -79,6 +79,14 @@ until snugbox fit --list 2>/dev/null | grep -qF "$unit"; do
 done
 pass "the watcher proposed a limit for $unit within $((i * 10 + 10)) seconds"
 
+old_max=$(cat "$cg/memory.max")
+old_high=$(cat "$cg/memory.high")
+stamp "dry-run preview for $unit (memory.max=$old_max, memory.high=$old_high)"
+snugbox fit service-limits --only "$unit" --dry-run
+if [ "$(cat "$cg/memory.max")" != "$old_max" ] || [ "$(cat "$cg/memory.high")" != "$old_high" ]; then
+	fail "the dry run altered the disposable workload"
+	exit 1
+fi
 if ! out=$(snugbox fit service-limits --only "$unit" --accept-low-confidence --yes 2>&1); then
 	fail "snugbox fit failed: $(printf '%s' "$out" | tail -n 3)"
 	exit 1
@@ -108,8 +116,10 @@ case "$state" in
 	;;
 *) fail "$tx wasn't undone by snugboxd within 15 minutes: $state" ;;
 esac
-if [ -e "$cg/memory.max" ] && [ "$(cat "$cg/memory.max")" != max ]; then
-	fail "memory.max is $(cat "$cg/memory.max") after the undo"
+if [ "$(cat "$cg/memory.max")" = "$old_max" ] && [ "$(cat "$cg/memory.high")" = "$old_high" ]; then
+	pass "kernel readback matches both saved limits: memory.max=$old_max memory.high=$old_high"
+else
+	fail "kernel readback differs from the saved service state"
 fi
 if [ -e "/etc/systemd/system/$unit.d/50-snugbox-memory.conf" ] || [ -e "/run/systemd/system.control/$unit.d" ]; then
 	fail "the fix's drop-in or a runtime setting is left for $unit"

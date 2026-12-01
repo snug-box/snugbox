@@ -1,0 +1,41 @@
+{
+  "helper": true,
+  "read": "2026-11-30T17:59:05.584264688Z",
+  "changes": [
+    {
+      "id": "20261130-175759-service-limits",
+      "kind": "service-limits",
+      "state": "undone",
+      "started": "2026-11-30T17:57:59.576147013Z",
+      "since": "2026-11-30T17:58:55.856962219Z",
+      "reason": "grow-it.service stalled on memory 80.8% of the last minute, above the 99th percentile of 0.0% it showed before the fix",
+      "cgroups": [
+        "system.slice/grow-it.service"
+      ],
+      "counted": false,
+      "changes": [
+        {
+          "target": "/etc/systemd/system/grow-it.service.d/50-snugbox-memory.conf",
+          "new": "# Made by Snugbox for transaction 20261130-175759-service-limits. snugbox undo 20261130-175759-service-limits takes it out.\n# What it does and why: https://snugbox.dev/docs/fixes/service-limits/\n[Service]\nMemoryHigh=201326592\nMemoryMax=268435456\n",
+          "file": true
+        }
+      ],
+      "undo_actor": "snugboxd",
+      "verify_started": "2026-11-30T17:57:59.875137314Z",
+      "kernel_readback": [
+        [
+          "memory.max",
+          "max",
+          "268435456",
+          "max"
+        ],
+        [
+          "memory.high",
+          "max",
+          "201326592",
+          "max"
+        ]
+      ]
+    }
+  ]
+}

@@ -24,6 +24,7 @@ type Assessment struct {
 	Unknown    []string     `json:"unknown"`
 }
 
+// Assess checks a single bundled plan against the observed requirements.
 func (c *Catalogue) Assess(p Plan, snug uint64, b Box, current *Plan, guard bool) Assessment {
 	prov, _ := c.Provider(p.ProviderID)
 	a := Assessment{Provider: p.ProviderID, ID: p.ID, Label: p.Label, Region: prov.RegionNote, Catalogue: c.Checked, Currency: c.Currency, Monthly: c.Total(p),
@@ -63,6 +64,7 @@ func (c *Catalogue) Assess(p Plan, snug uint64, b Box, current *Plan, guard bool
 	return a
 }
 
+// Lookup matches a provider and plan ID from the bundled catalogue.
 func (c *Catalogue) Lookup(key string) (Plan, error) {
 	for _, provider := range c.Providers {
 		for _, p := range provider.Plans {

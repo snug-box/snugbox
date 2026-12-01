@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"github.com/spf13/cobra"
+
 	"snugbox.dev/snugbox/agent/internal/candidate"
 	"snugbox.dev/snugbox/agent/internal/investigate"
 )
@@ -126,7 +127,7 @@ func saveProposal(path string, p candidate.Proposal) error {
 
 func loadProposal(path string) (candidate.Proposal, error) {
 	var p candidate.Proposal
-	f, err := os.Open(path)
+	f, err := os.Open(filepath.Clean(path)) // #nosec G304 -- the operator explicitly names the local proposal to read.
 	if err != nil {
 		return p, err
 	}

@@ -5,6 +5,7 @@ package candidate
 import (
 	"errors"
 	"fmt"
+	"math"
 	"time"
 
 	"snugbox.dev/snugbox/agent/internal/audit"
@@ -13,9 +14,13 @@ import (
 	"snugbox.dev/snugbox/agent/internal/plan"
 )
 
+// ModelVersion identifies the rules used to evaluate each retained minute.
 const ModelVersion = "sizing-v1.minute-v1"
+
+// MaxCriticalWindow bounds the evidence read for one proposal.
 const MaxCriticalWindow = 24 * time.Hour
 
+// Proposal records the plan and immutable baseline inputs at the cutoff.
 type Proposal struct {
 	Version     int                `json:"version"`
 	Model       string             `json:"model"`
@@ -32,6 +37,7 @@ type Proposal struct {
 	Workload    string             `json:"workload,omitempty"`
 }
 
+// Freeze evaluates a catalogue entry and captures the future observation window.
 func Freeze(r *audit.Result, p plan.Plan, historyID string, now time.Time, window investigate.Window, zone, workload string) (Proposal, error) {
 	if r == nil || r.Advice.Catalogue == nil || historyID == "" || r.Summary.Samples == 0 {
 		return Proposal{}, errors.New("the watcher needs an analysed baseline first")
@@ -50,6 +56,7 @@ func Freeze(r *audit.Result, p plan.Plan, historyID string, now time.Time, windo
 	return proposal, proposal.Validate()
 }
 
+// Validate checks the version, baseline and critical window of a saved proposal.
 func (p Proposal) Validate() error {
 	if p.Version != 1 || p.Model != ModelVersion || p.HistoryID == "" || p.Plan.ID == "" || p.Plan.Usable == 0 || p.Plan.Required.RAM == 0 || p.Cutoff.IsZero() || p.Baseline.To.After(p.Cutoff) {
 		return errors.New("invalid or unsupported frozen proposal")
@@ -66,12 +73,14 @@ func (p Proposal) Validate() error {
 	return nil
 }
 
+// Minute records a model estimate from a single closed minute.
 type Minute struct {
 	investigate.Window
 	Required uint64 `json:"required_bytes"`
 	Complete bool   `json:"complete_model_inputs"`
 }
 
+// Guard locates an observation that blocks downsizing.
 type Guard struct {
 	To     time.Time `json:"to,omitzero"`
 	At     time.Time `json:"at"`
@@ -97,6 +106,7 @@ type Evidence struct {
 	Selection  *investigate.Selection `json:"selection,omitempty"`
 }
 
+// Result is the redacted decision shared by the CLI and browser.
 type Result struct {
 	Plan               string                    `json:"candidate"`
 	Model              string                    `json:"model"`
@@ -130,6 +140,7 @@ type Result struct {
 	Saving             *plan.Money               `json:"estimated_saving_cents,omitempty"`
 }
 
+// Evaluate compares the frozen capacity with independent observations on that watcher.
 func Evaluate(p Proposal, e Evidence, asOf time.Time, marker *time.Time, preview bool) (Result, error) {
 	if err := p.Validate(); err != nil {
 		return Result{}, err
@@ -164,6 +175,9 @@ func Evaluate(p Proposal, e Evidence, asOf time.Time, marker *time.Time, preview
 	if m := e.Decisive; m != nil {
 		if m.From.Before(e.From) || m.To.After(e.To) || !m.To.After(m.From) || (!preview && !m.From.After(p.Cutoff)) {
 			return Result{}, errors.New("minute falls outside independent evidence")
+		}
+		if p.Plan.Usable > math.MaxInt64 || m.Required > math.MaxInt64 {
+			return Result{}, errors.New("memory measurement exceeds the signed byte range")
 		}
 		margin := int64(p.Plan.Usable) - int64(m.Required)
 		r.Margin = &margin

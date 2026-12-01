@@ -15,6 +15,7 @@ import (
 	"time"
 
 	"github.com/spf13/cobra"
+
 	"snugbox.dev/snugbox/agent/internal/candidate"
 	"snugbox.dev/snugbox/agent/internal/dashboard"
 	"snugbox.dev/snugbox/agent/internal/plan"
@@ -191,11 +192,11 @@ func dashboardHandler(e *env, opt dashboardOptions, address, key string) http.Ha
 		w.Header().Set("Referrer-Policy", "no-referrer")
 		w.Header().Set("Cache-Control", "no-store")
 		if r.Host != address {
-			http.Error(w, "invalid local host", 403)
+			http.Error(w, "invalid local host", http.StatusForbidden)
 			return
 		}
 		if r.Method != "GET" && r.Method != "HEAD" {
-			http.Error(w, "read only", 405)
+			http.Error(w, "read only", http.StatusMethodNotAllowed)
 			return
 		}
 		if r.URL.Path == "/mode.json" {
@@ -205,7 +206,7 @@ func dashboardHandler(e *env, opt dashboardOptions, address, key string) http.Ha
 		}
 		if len(r.URL.Path) >= 5 && r.URL.Path[:5] == "/api/" {
 			if opt.sample || subtle.ConstantTimeCompare([]byte(r.Header.Get("Authorization")), []byte("Bearer "+key)) != 1 {
-				http.Error(w, "open the local address printed by snugbox dashboard", 403)
+				http.Error(w, "open the local address printed by snugbox dashboard", http.StatusForbidden)
 				return
 			}
 			api.ServeHTTP(w, r)

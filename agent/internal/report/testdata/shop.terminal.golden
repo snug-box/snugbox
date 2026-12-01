@@ -5,7 +5,7 @@ SUMMARY
   Pays for    8 GiB     DigitalOcean Basic 8 GiB, $48.00 a month
   Needs       2.84 GiB  snug size: 2.34 need + 0.25 headroom + 0.25 cache
   Waste       5.16 GiB
-  Fits        4 GiB     Basic 4 GiB, new server, saves $24.00 a month
+  Fits        4 GiB     provisional capacity, keep watching before changing plans
   Confidence  low       Early estimate from 60 seconds at 100% coverage. Keep watching for a week before changing plans.
   Need compares 2.04 GiB peak hard memory with 2.34 GiB at the 99.9th percentile. Base headroom of 0.25 GiB comes from the 256 MiB minimum. Hot cache at the 99th percentile was 0.29 GiB.
 

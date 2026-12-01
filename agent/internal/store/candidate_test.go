@@ -121,6 +121,9 @@ func TestCandidateFollowUp(t *testing.T) {
 					t.Fatal(err)
 				}
 			}
+			if err := s.RecordCandidateGuards(ctx, start, model.Upward{}, true); err != nil {
+				t.Fatal(err)
+			}
 			e, err := s.CandidateEvidence(ctx, w, cut, w.To, backup, 10*time.Second)
 			if err != nil {
 				t.Fatal(err)
@@ -131,6 +134,15 @@ func TestCandidateFollowUp(t *testing.T) {
 			}
 			if result.Verdict != tc.want || e.Samples != 12 || e.Coverage != 1 {
 				t.Fatalf("%s: %+v; evidence %+v", tc.name, result, e)
+			}
+			if tc.name == "covered" {
+				if err := s.RecordCandidateGuards(ctx, start.Add(time.Minute), model.Upward{UndatedKills: 1}, true); err != nil {
+					t.Fatal(err)
+				}
+				later, err := s.CandidateEvidence(ctx, w, cut, w.To.Add(24*time.Hour), backup, 10*time.Second)
+				if err != nil || later.Guard == nil || !strings.Contains(later.Guard.Reason, "undated") {
+					t.Fatalf("missing historical host guard: %+v, %v", later.Guard, err)
+				}
 			}
 			if tc.high && (result.Margin == nil || *result.Margin != -int64(256*mib) || result.Decisive.Required != 3840*mib || !result.Decisive.From.Equal(start.Add(time.Minute))) {
 				t.Fatalf("shortfall %+v", result)
@@ -159,6 +171,41 @@ func TestCandidateFollowUp(t *testing.T) {
 				}
 				for name, data := range map[string][]byte{tc.name + ".json": body, tc.name + ".md": md.Bytes()} {
 					if err := os.WriteFile(filepath.Join(dest, name), data, 0644); err != nil {
+						t.Fatal(err)
+					}
+				}
+				timelines := map[string]investigate.Window{}
+				if result.DecisionWindow != nil {
+					timelines[tc.name+"-minute"] = *result.DecisionWindow
+				}
+				if tc.name == "backup_shortfall" {
+					timelines["current"] = w
+					timelines["previous"] = investigate.Window{From: start.Add(-2 * time.Minute), To: start}
+					timelines["backup"] = investigate.Window{From: start.Add(time.Minute), To: w.To}
+					timelines["before-backup"] = investigate.Window{From: start, To: start.Add(time.Minute)}
+				}
+				for name, period := range timelines {
+					timeline, err := s.Timeline(ctx, period, nil, 10*time.Second)
+					if err != nil {
+						t.Fatal(err)
+					}
+					var points []investigate.Selection
+					for _, point := range timeline.Points {
+						detail, err := s.Timeline(ctx, period, &point.Time, 10*time.Second)
+						if err != nil {
+							t.Fatal(err)
+						}
+						points = append(points, *detail.Selected)
+					}
+					v := struct {
+						Timeline investigate.Timeline    `json:"timeline"`
+						Details  []investigate.Selection `json:"details"`
+					}{timeline, points}
+					b, err := json.MarshalIndent(v, "", "  ")
+					if err != nil {
+						t.Fatal(err)
+					}
+					if err := os.WriteFile(filepath.Join(dest, name+".json"), b, 0644); err != nil {
 						t.Fatal(err)
 					}
 				}
@@ -191,24 +238,7 @@ func TestCandidateFollowUp(t *testing.T) {
 					if err := os.WriteFile(filepath.Join(dest, "timeline.json"), b, 0644); err != nil {
 						t.Fatal(err)
 					}
-					for name, period := range map[string]investigate.Window{"current": w, "previous": {From: start.Add(-2 * time.Minute), To: start}, "backup": {From: start.Add(time.Minute), To: w.To}, "before-backup": {From: start, To: start.Add(time.Minute)}} {
-						timeline, err := s.Timeline(ctx, period, nil, 10*time.Second)
-						if err != nil {
-							t.Fatal(err)
-						}
-						var points []investigate.Selection
-						for _, point := range timeline.Points {
-							detail, err := s.Timeline(ctx, period, &point.Time, 10*time.Second)
-							if err != nil {
-								t.Fatal(err)
-							}
-							points = append(points, *detail.Selected)
-						}
-						save(name+".json", struct {
-							Timeline investigate.Timeline    `json:"timeline"`
-							Details  []investigate.Selection `json:"details"`
-						}{timeline, points})
-					}
+
 					baseline.History.Now = cut
 					baseline.History.Kills = []time.Time{cut.Add(-time.Hour)}
 					audit.Assemble(baseline, nil)
