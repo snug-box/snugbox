@@ -38,6 +38,12 @@ func TestCandidateFollowUp(t *testing.T) {
 			}
 			defer func() { _ = s.Close() }()
 			start := time.Date(2026, 11, 8, 2, 0, 0, 0, time.UTC)
+			if stamp := os.Getenv("SNUGBOX_FIXTURE_START"); stamp != "" {
+				start, err = time.Parse(time.RFC3339, stamp)
+				if err != nil || !start.Equal(start.Truncate(time.Minute)) {
+					t.Fatalf("fixture start must be a whole RFC3339 minute: %q", stamp)
+				}
+			}
 			cut := start.Add(-time.Hour)
 			w := investigate.Window{From: start, To: start.Add(2 * time.Minute)}
 			hid, err := s.Meta(ctx, "history_id")
@@ -249,6 +255,17 @@ func TestCandidateFollowUp(t *testing.T) {
 					if err := os.WriteFile(filepath.Join(dest, "blocked-audit.json"), a.Bytes(), 0644); err != nil {
 						t.Fatal(err)
 					}
+				}
+			}
+			if dest := os.Getenv("SNUGBOX_PRIVATE_FIXTURE_DIR"); dest != "" && tc.name == "backup_shortfall" {
+				if err := os.MkdirAll(dest, 0700); err != nil {
+					t.Fatal(err)
+				}
+				if err := os.WriteFile(filepath.Join(dest, "proposal.json"), frozen, 0600); err != nil {
+					t.Fatal(err)
+				}
+				if _, err := s.db.ExecContext(ctx, "VACUUM INTO ?", filepath.Join(dest, "fixture.db")); err != nil {
+					t.Fatal(err)
 				}
 			}
 		})

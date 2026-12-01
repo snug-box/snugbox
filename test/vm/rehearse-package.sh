@@ -55,6 +55,18 @@ with sqlite3.connect(db.as_uri()+"?mode=ro",uri=True) as con:
         print("PASS settings, original observation, journal prefix and",len(saved["files"]),"rollback files")
 PY
 }
+enable_after_audit() {
+	python3 - "$work/offline.json" <<'PY'
+import json,sys
+a=json.load(open(sys.argv[1]))
+print("Offline audit",a["started"],a["ended"],a["estimate"]["snug_bytes"],"bytes",a["estimate"]["confidence"],"confidence")
+PY
+	printf '\n# Local rehearsal configuration\nSNUGBOX_OFFLINE=true\n' >>"$settings"
+	snugbox watch install
+	wait_for_analysis
+	snugbox watch status
+	echo "PASS clean local package and one-minute audit"
+}
 case "$phase" in
 install)
 	[ ! -e /usr/bin/snugbox ]
@@ -76,17 +88,14 @@ install)
 	done
 	snugbox version
 	snugbox doctor
-	snugbox audit --offline --for 1m --json >"$work/offline.json"
-	python3 - "$work/offline.json" <<'PY'
-import json,sys
-a=json.load(open(sys.argv[1]))
-print("Offline audit",a["started"],a["ended"],a["estimate"]["snug_bytes"],"bytes",a["estimate"]["confidence"],"confidence")
-PY
-	printf '\n# Local rehearsal configuration\nSNUGBOX_OFFLINE=true\n' >>"$settings"
-	snugbox watch install
-	wait_for_analysis
-	snugbox watch status
-	echo "PASS clean local package and one-minute audit"
+	rc=0
+	snugbox audit --offline --for 1m --json >"$work/offline.json" || rc=$?
+	case "$rc" in 0|3) ;; *) exit "$rc" ;; esac
+	echo "Offline audit exit $rc (3 indicates a completed report with findings)"
+	enable_after_audit
+	;;
+resume-after-audit)
+	enable_after_audit
 	;;
 seed)
 	wait_for_analysis

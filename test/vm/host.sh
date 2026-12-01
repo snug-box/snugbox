@@ -13,7 +13,10 @@
 #
 # With no distro named it runs them all. The release folder holds the
 # tarballs, packages and helper-<arch>.test built by test/vm/prepare.sh.
+# SNUGBOX_VM_REHEARSAL=1 runs the native package journey with cached images.
+# SNUGBOX_VM_PRIOR_DIR supplies an earlier package for an upgrade rehearsal.
 set -eu
+if [ "${SNUGBOX_VM_REHEARSAL:-0}" = 1 ]; then export SNUGBOX_VM_OFFLINE=1; fi
 
 rel=${1:?usage: host.sh <release-dir> [distro ...]}
 shift || true
@@ -218,6 +221,47 @@ run_one() {
 		tail -n 15 "$work/$name.console.log"
 		kill "$vm" 2>/dev/null || true
 		summary="$summary\n$name FAIL (no boot)"
+		return
+	fi
+
+	if [ "${SNUGBOX_VM_REHEARSAL:-0}" = 1 ]; then
+		rehearse_native() {
+			if ssh_vm 'command -v dpkg >/dev/null'; then
+				ext=deb
+				set -- "$rel"/snugbox_*_amd64.deb
+			else
+				ext=rpm
+				set -- "$rel"/snugbox-*.x86_64.rpm
+			fi
+			[ "$#" -eq 1 ] && [ -f "$1" ] || return 1
+			echo "Current package $(basename "$1")"
+			scp_vm "$1" "$user@127.0.0.1:/tmp/snugbox-current.$ext" || return 1
+			scp_vm "$here/rehearse-package.sh" "$user@127.0.0.1:/tmp/rehearse-package.sh" || return 1
+			first=current
+			if [ -n "${SNUGBOX_VM_PRIOR_DIR:-}" ]; then
+				if [ "$ext" = deb ]; then set -- "$SNUGBOX_VM_PRIOR_DIR"/snugbox_*_amd64.deb; else set -- "$SNUGBOX_VM_PRIOR_DIR"/snugbox-*.x86_64.rpm; fi
+				[ "$#" -eq 1 ] && [ -f "$1" ] || return 1
+				echo "Prior package $(basename "$1")"
+				scp_vm "$1" "$user@127.0.0.1:/tmp/snugbox-prior.$ext" || return 1
+				first=prior
+			fi
+			ssh_vm "sudo sh /tmp/rehearse-package.sh install /tmp/snugbox-$first.$ext" || return 1
+			if ! ssh_vm 'test -r /proc/pressure/memory'; then
+				ssh_vm 'sudo grubby --update-kernel=ALL --args=psi=1' || return 1
+				ssh_vm 'sudo reboot' 2>/dev/null || true
+				sleep 20
+				wait_ssh && ssh_vm 'test -r /proc/pressure/memory' || return 1
+			fi
+			ssh_vm 'sudo sh /tmp/rehearse-package.sh seed' &&
+				ssh_vm "sudo sh /tmp/rehearse-package.sh replace /tmp/snugbox-current.$ext" &&
+				ssh_vm 'sudo sh /tmp/rehearse-package.sh remove'
+		}
+		outcome=FAIL
+		if rehearse_native; then outcome=PASS; fi
+		ssh_vm 'sudo poweroff' 2>/dev/null || true
+		kill "$vm" 2>/dev/null || true
+		echo "$outcome $name"
+		summary="$summary\n$name $outcome"
 		return
 	fi
 
