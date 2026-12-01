@@ -6,6 +6,7 @@
   "type": "object",
   "required": ["schema", "version", "host", "started", "ended", "window_seconds", "samples", "root", "headline", "machine", "provider", "estimate", "advice", "risks", "fixes", "workloads", "idle", "kernel_other", "data_quality"],
   "properties": {
+    "direction": { "type": "string", "description": "The operator decision after accounting for confidence and the host's available guard signals." },
     "schema": { "const": "https://snugbox.dev/schema/audit/v1" },
     "version": { "type": "string", "description": "The version of snugbox that wrote the report." },
     "host": { "type": "string", "description": "The box's host name." },
@@ -78,7 +79,20 @@
       "properties": {
         "need_bytes": { "$ref": "#/$defs/bytes", "description": "The memory the box needs: the larger of the highest total the kernel couldn't reclaim and the 99.9th percentile of the total." },
         "need_from_hard": { "type": "boolean", "description": "Whether the need came from the highest total the kernel couldn't reclaim." },
-        "headroom_bytes": { "$ref": "#/$defs/bytes" },
+        "headroom_bytes": { "$ref": "#/$defs/bytes", "description": "Total headroom including peak_addition_bytes. Add to need and cache exactly once." },
+        "confidence_reason": { "type": "string" },
+        "inputs": {
+          "type": "object",
+          "properties": {
+            "hard_max_bytes": { "$ref": "#/$defs/bytes" },
+            "working_set_q999_bytes": { "$ref": "#/$defs/bytes" },
+            "max_rise_bytes": { "$ref": "#/$defs/bytes" },
+            "base_headroom_bytes": { "$ref": "#/$defs/bytes" },
+            "hot_file_q99_bytes": { "$ref": "#/$defs/bytes" },
+            "kernel_peak_sum_bytes": { "$ref": "#/$defs/bytes" },
+            "kernel_peak_sampled_bytes": { "$ref": "#/$defs/bytes" }
+          }
+        },
         "headroom_rule": { "type": "string", "description": "Which of the three headroom rules was largest: share, minimum or burst." },
         "peak_addition_bytes": { "$ref": "#/$defs/bytes", "description": "Headroom added because memory.peak shows the workloads used more than Snugbox saw." },
         "cache_bytes": { "$ref": "#/$defs/bytes", "description": "File cache kept on top of the need." },
@@ -97,7 +111,11 @@
             "recent_kills": { "type": "integer", "minimum": 0 },
             "undated_kills": { "type": "integer", "minimum": 0 },
             "swap_in_intervals": { "type": "integer", "minimum": 0 },
-            "intervals": { "type": "integer", "minimum": 0 }
+            "intervals": { "type": "integer", "minimum": 0 },
+            "pressure_available": { "type": "boolean" },
+            "oom_available": { "type": "boolean" },
+            "swap_available": { "type": "boolean" },
+            "pressure_basis_seconds": { "type": "number", "minimum": 0 }
           }
         }
       }

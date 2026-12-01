@@ -164,6 +164,7 @@ func Terminal(w io.Writer, r *audit.Result, version string, p Painter, saved str
 	for _, l := range summaryLines(r, p) {
 		line(l)
 	}
+	line("  ", sizingDetail(r))
 	line()
 	line(p.paint(heading, "RISKS"))
 	for _, s := range RiskLines(r) {

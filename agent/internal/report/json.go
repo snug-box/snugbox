@@ -30,6 +30,7 @@ type jsonReport struct {
 	Samples       int             `json:"samples"`
 	Root          bool            `json:"root"`
 	Headline      string          `json:"headline"`
+	Direction     string          `json:"direction"`
 	Machine       jsonMachine     `json:"machine"`
 	Provider      jsonProvider    `json:"provider"`
 	Estimate      jsonEstimate    `json:"estimate"`
@@ -75,27 +76,43 @@ type jsonProvider struct {
 }
 
 type jsonEstimate struct {
-	NeedBytes         uint64  `json:"need_bytes"`
-	NeedFromHard      bool    `json:"need_from_hard"`
-	HeadroomBytes     uint64  `json:"headroom_bytes"`
-	HeadroomRule      string  `json:"headroom_rule"`
-	PeakAdditionBytes uint64  `json:"peak_addition_bytes"`
-	CacheBytes        uint64  `json:"cache_bytes"`
-	SnugBytes         uint64  `json:"snug_bytes"`
-	Confidence        string  `json:"confidence"`
-	Coverage          float64 `json:"coverage"`
-	CacheOverestimate bool    `json:"cache_overestimate"`
-	Upward            jsonUp  `json:"upward"`
+	Inputs            jsonSizingInputs `json:"inputs"`
+	ConfidenceReason  string           `json:"confidence_reason"`
+	NeedBytes         uint64           `json:"need_bytes"`
+	NeedFromHard      bool             `json:"need_from_hard"`
+	HeadroomBytes     uint64           `json:"headroom_bytes"`
+	HeadroomRule      string           `json:"headroom_rule"`
+	PeakAdditionBytes uint64           `json:"peak_addition_bytes"`
+	CacheBytes        uint64           `json:"cache_bytes"`
+	SnugBytes         uint64           `json:"snug_bytes"`
+	Confidence        string           `json:"confidence"`
+	Coverage          float64          `json:"coverage"`
+	CacheOverestimate bool             `json:"cache_overestimate"`
+	Upward            jsonUp           `json:"upward"`
+}
+
+type jsonSizingInputs struct {
+	HardMax        uint64 `json:"hard_max_bytes"`
+	WorkingSetQ999 uint64 `json:"working_set_q999_bytes"`
+	MaxRise        uint64 `json:"max_rise_bytes"`
+	BaseHeadroom   uint64 `json:"base_headroom_bytes"`
+	HotFileQ99     uint64 `json:"hot_file_q99_bytes"`
+	PeakSum        uint64 `json:"kernel_peak_sum_bytes"`
+	PeakSampled    uint64 `json:"kernel_peak_sampled_bytes"`
 }
 
 type jsonUp struct {
-	Any               bool    `json:"any"`
-	PressureShare     float64 `json:"pressure_full_share"`
-	PressureSinceBoot bool    `json:"pressure_since_boot"`
-	RecentKills       int     `json:"recent_kills"`
-	UndatedKills      int     `json:"undated_kills"`
-	SwapInIntervals   int     `json:"swap_in_intervals"`
-	Intervals         int     `json:"intervals"`
+	PressureAvailable    bool    `json:"pressure_available"`
+	OOMAvailable         bool    `json:"oom_available"`
+	SwapAvailable        bool    `json:"swap_available"`
+	PressureBasisSeconds float64 `json:"pressure_basis_seconds"`
+	Any                  bool    `json:"any"`
+	PressureShare        float64 `json:"pressure_full_share"`
+	PressureSinceBoot    bool    `json:"pressure_since_boot"`
+	RecentKills          int     `json:"recent_kills"`
+	UndatedKills         int     `json:"undated_kills"`
+	SwapInIntervals      int     `json:"swap_in_intervals"`
+	Intervals            int     `json:"intervals"`
 }
 
 type jsonPlan struct {
@@ -291,8 +308,10 @@ func JSON(w io.Writer, r *audit.Result, version string) error {
 	if p := m.OOMPolicy; p.Slice != "" {
 		policy = &jsonOOMPolicy{Slice: p.Slice, Value: p.Value, File: p.File}
 	}
+	guards := r.GuardSignals()
 	out := jsonReport{
-		Schema: SchemaV1, Version: version, Host: m.Hostname, Started: r.Started, Ended: r.Ended,
+		Direction: r.Direction(),
+		Schema:    SchemaV1, Version: version, Host: m.Hostname, Started: r.Started, Ended: r.Ended,
 		WindowSeconds: r.Summary.Window().Seconds(), Samples: r.Summary.Samples, Root: r.Root, Headline: Headline(r),
 		Machine: jsonMachine{
 			Kernel: m.Kernel.Raw, OS: m.OS, Virtualization: m.Virt, CPUs: m.CPUs, MemTotalBytes: m.MemTotal, SwapBytes: swap,
@@ -301,10 +320,14 @@ func JSON(w io.Writer, r *audit.Result, version string) error {
 		},
 		Provider: jsonProvider{ID: r.Provider.Provider, Region: r.Provider.Region, InstanceType: r.Provider.InstanceType, FromMetadata: r.Provider.FromMetadata},
 		Estimate: jsonEstimate{
+			ConfidenceReason: ConfidenceDetail(e),
+			Inputs: jsonSizingInputs{HardMax: r.Summary.HardTotalMax, WorkingSetQ999: r.Summary.TotalQ999, MaxRise: r.Summary.MaxRise,
+				BaseHeadroom: e.Headroom - e.PeakAddition, HotFileQ99: r.Summary.HotFileQ99, PeakSum: e.PeakSum, PeakSampled: e.PeakSampled},
 			NeedBytes: e.Need, NeedFromHard: e.NeedFromHard, HeadroomBytes: e.Headroom, HeadroomRule: string(e.HeadroomFrom),
 			PeakAdditionBytes: e.PeakAddition, CacheBytes: e.Cache, SnugBytes: e.Snug, Confidence: e.Confidence.String(),
 			Coverage: e.Coverage, CacheOverestimate: e.CacheOverestimate,
 			Upward: jsonUp{
+				PressureAvailable: guards.Pressure, OOMAvailable: guards.OOM, SwapAvailable: guards.Swap, PressureBasisSeconds: e.Upward.PressureBasis.Seconds(),
 				Any: e.Upward.Any(), PressureShare: e.Upward.PressureShare, PressureSinceBoot: e.Upward.PressureSinceBoot,
 				RecentKills: e.Upward.RecentKills, UndatedKills: e.Upward.UndatedKills,
 				SwapInIntervals: e.Upward.SwapInIntervals, Intervals: e.Upward.Intervals,

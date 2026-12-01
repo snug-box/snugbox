@@ -27,6 +27,8 @@ func Headline(r *audit.Result) string {
 	switch {
 	case a.Withheld:
 		return fmt.Sprintf("This box %s and needs %s, but it shows signs of memory trouble, so no smaller plan is advised.", pays, needs)
+	case r.Direction() == "keep_watching":
+		return fmt.Sprintf("This box %s. Its estimated need is %s. Keep watching before changing plans.", pays, needs)
 	case !a.HasSizeClass:
 		return fmt.Sprintf("This box %s and needs %s, more than any common plan holds.", pays, needs)
 	case !r.Fits():
@@ -52,23 +54,38 @@ func SnugParts(e model.Estimate) string {
 	return fmt.Sprintf("snug size: %s need + %s headroom + %s cache", GiBNumber(e.Need), GiBNumber(e.Headroom), GiBNumber(e.Cache))
 }
 
-// ConfidenceDetail explains the confidence level.
-func ConfidenceDetail(e model.Estimate) string {
-	switch e.Confidence {
-	case model.ConfidenceHigh:
-		return Span(e.Window) + ", " + gapWords(e.Coverage)
-	case model.ConfidenceMedium:
-		return Span(e.Window) + ", " + gapWords(e.Coverage) + "; the saving firms up at 14 days"
-	default:
-		return fmt.Sprintf("Early estimate from %s of data. Keep watching for a week before changing plans.", Span(e.Window))
+func sizingDetail(r *audit.Result) string {
+	e, s := r.Estimate, r.Summary
+	rule := "10% of need"
+	switch e.HeadroomFrom {
+	case model.HeadroomBurst:
+		rule = fmt.Sprintf("1.2 × the largest 60-second rise of %s", GiB(s.MaxRise))
+	case model.HeadroomMinimum:
+		rule = "the 256 MiB minimum"
 	}
+	line := fmt.Sprintf("Need compares %s peak hard memory with %s at the 99.9th percentile. Base headroom of %s comes from %s. Hot cache at the 99th percentile was %s.",
+		GiB(s.HardTotalMax), GiB(s.TotalQ999), GiB(e.Headroom-e.PeakAddition), rule, GiB(s.HotFileQ99))
+	if e.PeakAddition > 0 {
+		line += fmt.Sprintf(" The %s kernel peak adjustment is already included in headroom.", GiB(e.PeakAddition))
+	}
+	return line
 }
 
-func gapWords(coverage float64) string {
-	if coverage >= 0.999 {
-		return "no gaps"
+// ConfidenceDetail explains the confidence level.
+func ConfidenceDetail(e model.Estimate) string {
+	window := fmt.Sprintf("%s at %s coverage", Span(e.Window), Percent(e.Coverage))
+	switch {
+	case e.Coverage < model.MinCoverage:
+		return "Early estimate from " + window + ". Restore regular sampling to reach 90% coverage."
+	case e.Window < model.MediumWindow:
+		return "Early estimate from " + window + ". Keep watching for a week before changing plans."
+	case e.CacheOverestimate:
+		return window + ". Untested file cache exceeds a quarter of memory need and lowers confidence."
+	case e.Confidence == model.ConfidenceMedium:
+		return window + ". High confidence starts at 14 days."
+	default:
+		return window
 	}
-	return Percent(1-coverage) + " gaps"
 }
 
 // RiskText writes one risk as a sentence.
@@ -201,7 +218,8 @@ func RiskLines(r *audit.Result) []string {
 // pressure, or "" when there is something to report.
 func AllClear(r *audit.Result) string {
 	u := r.Estimate.Upward
-	if u.Kills() || u.Pressure() {
+	g := r.GuardSignals()
+	if u.Any() || !g.OOM || !g.Pressure || !g.Swap {
 		return ""
 	}
 	pressure := "pressure stayed under 1%"

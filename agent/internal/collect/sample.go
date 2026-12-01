@@ -1,6 +1,7 @@
 package collect
 
 import (
+	"errors"
 	"math"
 	"path"
 	"strconv"
@@ -47,8 +48,13 @@ func (c *Collector) sampleBox() model.BoxUsage {
 		c.gap("/proc/vmstat", err)
 	} else {
 		vm, _ := kernel.ParseStat(raw)
-		b.SwapIns = vm.Get("pswpin")
-		b.OOMKills = vm.Get("oom_kill")
+		var ok bool
+		if b.SwapIns, ok = vm["pswpin"]; !ok {
+			c.gap("/proc/vmstat pswpin", errors.New("counter unavailable"))
+		}
+		if b.OOMKills, ok = vm["oom_kill"]; !ok {
+			c.gap("/proc/vmstat oom_kill", errors.New("counter unavailable"))
+		}
 	}
 	if raw, err := c.read("proc/pressure/memory"); err != nil {
 		c.gap("/proc/pressure/memory (Linux 4.20)", err)
