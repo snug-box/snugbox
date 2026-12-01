@@ -68,3 +68,15 @@
 .og-title { margin: 0; font-size: 84px; line-height: 1.02; font-weight: 800; font-variation-settings: "CASL" 0.9, "MONO" 0; color: var(--text); }
 .og-sub { margin: 0; font-size: 32px; line-height: 1.3; color: var(--text-muted); max-width: 34ch; }
 .og-url { margin: 0; font-family: var(--mono); font-variation-settings: "MONO" 1; font-size: 26px; color: var(--accent-text); }
+.site .hero .wrap { grid-template-columns: minmax(0, .87fr) minmax(0, 1.45fr); align-items: center; gap: clamp(1.5rem, 4vw, 4rem); }
+.product-shot, .walkthrough { margin: 0; min-width: 0; }
+.product-shot img, .walkthrough video { display: block; width: 100%; height: auto; border: 1px solid var(--border-strong); border-radius: 10px; background: var(--surface-2); }
+.product-shot a { display: block; border-radius: 10px; }
+.product-shot figcaption, .walkthrough figcaption { margin-top: .6rem; font-size: .85rem; color: var(--text-muted); }
+.backup-story { background: var(--surface-2); }
+.story-intro { display: grid; grid-template-columns: 1fr 1fr; gap: clamp(1rem,4vw,4rem); align-items: start; margin-bottom: 1.25rem; }
+.walkthrough { max-width: 1024px; margin: 0 auto 1rem; }
+.backup-story a { text-underline-offset: .18em; }
+@media (max-width: 850px) { .site .hero .wrap, .story-intro { grid-template-columns: minmax(0,1fr); } }
+@media (max-width: 620px) { .product-shot { max-width: 390px; } .product-shot a { max-height: 32rem; overflow: hidden; } }
+@media (prefers-reduced-motion: no-preference) { .product-shot a { transition: box-shadow .18s ease; } .product-shot a:hover { box-shadow: 0 8px 24px rgba(31,41,38,.13); } }

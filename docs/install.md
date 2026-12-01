@@ -2,6 +2,26 @@
 
 Snugbox runs on Linux 5.4 or newer with cgroup v2, on x86-64 and Arm64. `sudo snugbox doctor` says what a box has and lacks.
 
+## Try a locally supplied package
+
+For a prerelease, obtain the local unsigned package directly from the person
+who built it. In the directory containing that one package, install it with
+`sudo dpkg -i ./snugbox_*_amd64.deb` on Debian or Ubuntu, or
+`sudo rpm -Uvh ./snugbox-*.x86_64.rpm` on an RPM system. Select the package
+matching the guest architecture. These commands use the dependencies already
+installed with the operating system. The package contains the CLI, watcher,
+helper and dashboard.
+
+Run `sudo snugbox doctor` and `sudo snugbox audit --offline`. To keep
+history, set `SNUGBOX_OFFLINE=true` in `/etc/snugbox/snugboxd.env` and run
+`sudo snugbox watch install`. Add your local operator with
+`sudo usermod -aG snugbox "$USER"` and sign in again. Run `snugbox dashboard`
+and open its printed address on that machine. For a headless server use
+`snugbox dashboard --port 24800` there and forward the port from your
+workstation with `ssh -L 24800:127.0.0.1:24800 operator@server`. Keep the
+printed session address private. Use `snugbox dashboard --sample` to try the
+investigation immediately with demonstration data.
+
 ## From source
 
 On Linux with Go 1.27.4 or later, build the command and run a read-only audit:
