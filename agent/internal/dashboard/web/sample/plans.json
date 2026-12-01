@@ -1,0 +1,25 @@
+[
+  {
+    "provider": "example",
+    "id": "backup-4",
+    "label": "Backup 4",
+    "region_assumption": "Demonstration region",
+    "catalogue_checked": "2026-11-01",
+    "currency": "USD",
+    "monthly_cents": 2400,
+    "advertised_bytes": 4040963854,
+    "usable_bytes": 3758096384,
+    "usable_measured": false,
+    "vcpus": 2,
+    "disk_bytes": 85899345920,
+    "transfer_bytes": 2199023255552,
+    "required": {
+      "ram_bytes": 3221225472,
+      "cpu_cores": 0.7,
+      "disk_bytes": 22333829940,
+      "transfer_bytes": 1288490189
+    },
+    "failed": [],
+    "unknown": []
+  }
+]

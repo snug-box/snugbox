@@ -1,0 +1,116 @@
+{
+  "schema": "https://snugbox.dev/schema/audit/v1",
+  "version": "local demonstration",
+  "host": "sample-server",
+  "started": "2026-10-25T01:00:00Z",
+  "ended": "2026-11-08T01:00:00Z",
+  "window_seconds": 1209600,
+  "samples": 120961,
+  "root": false,
+  "headline": "This box has 8 GiB and needs 3 GiB, but it shows signs of memory trouble, so no smaller plan is advised.",
+  "direction": "investigate_pressure",
+  "machine": {
+    "kernel": "",
+    "os": "",
+    "virtualization": "",
+    "cpus": 0,
+    "mem_total_bytes": 8589934592,
+    "swap_bytes": 0,
+    "zswap_enabled": false,
+    "zswap_available": false,
+    "transparent_hugepages": "",
+    "overcommit_memory": 0,
+    "oom_daemon": "",
+    "oom_policy": null,
+    "cgroup_v2": false,
+    "uptime_seconds": 0
+  },
+  "provider": {
+    "id": "",
+    "region": "",
+    "from_metadata": false
+  },
+  "estimate": {
+    "inputs": {
+      "hard_max_bytes": 2684354560,
+      "working_set_q999_bytes": 2684354560,
+      "max_rise_bytes": 0,
+      "base_headroom_bytes": 268435456,
+      "hot_file_q99_bytes": 0,
+      "kernel_peak_sum_bytes": 0,
+      "kernel_peak_sampled_bytes": 0
+    },
+    "confidence_reason": "14 days at 100% coverage",
+    "need_bytes": 2684354560,
+    "need_from_hard": true,
+    "headroom_bytes": 268435456,
+    "headroom_rule": "share",
+    "peak_addition_bytes": 0,
+    "cache_bytes": 268435456,
+    "snug_bytes": 3221225472,
+    "confidence": "high",
+    "coverage": 1,
+    "cache_overestimate": false,
+    "upward": {
+      "pressure_available": true,
+      "oom_available": true,
+      "swap_available": true,
+      "pressure_basis_seconds": 1209600,
+      "any": true,
+      "pressure_full_share": 0,
+      "pressure_since_boot": false,
+      "recent_kills": 1,
+      "undated_kills": 0,
+      "swap_in_intervals": 0,
+      "intervals": 120960
+    }
+  },
+  "advice": {
+    "currency": "USD",
+    "catalogue_checked": "2026-10-31",
+    "pays_for_bytes": 8589934592,
+    "pays_for_exact": false,
+    "waste_bytes": 5368709120,
+    "size_class_bytes": 4294967296,
+    "withheld": true,
+    "current_plan": null,
+    "plans": [],
+    "unavailable": []
+  },
+  "risks": [
+    {
+      "kind": "oom_kills",
+      "text": "1 out-of-memory kill in the last 7 days",
+      "count": 1
+    },
+    {
+      "kind": "no_swap",
+      "text": "No swap"
+    },
+    {
+      "kind": "no_oom_protection",
+      "text": "No early out-of-memory protection, such as systemd-oomd or earlyoom"
+    }
+  ],
+  "fixes": [],
+  "workloads": [],
+  "idle": [],
+  "kernel_other": {
+    "working_set_p95_bytes": 0,
+    "working_set_p99_bytes": 0,
+    "working_set_p999_bytes": 0,
+    "working_set_max_bytes": 0,
+    "hard_max_bytes": 0
+  },
+  "data_quality": {
+    "gap_seconds": 0,
+    "unread": [],
+    "notes": [
+      "Watched for 14 days by snugboxd, with no gaps (120961 samples).",
+      "Kernel 0.0.",
+      "Could not read: nothing.",
+      "Ran offline: the cloud metadata service was not asked, so the provider is unknown.",
+      "Ran without root, so some files were skipped. Run sudo snugbox audit for the full report."
+    ]
+  }
+}

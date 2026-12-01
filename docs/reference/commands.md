@@ -76,6 +76,21 @@ snugbox candidate freeze provider/plan proposal.json [flags]
 | `--to` |  | exclusive end of the next critical window, RFC3339 |
 | `--workload` |  | exact watcher workload ID to verify |
 
+## snugbox dashboard
+
+Open a loopback-only, read-only audit investigation.
+
+```text
+snugbox dashboard [flags]
+```
+
+| Flag | Default | Does |
+| --- | --- | --- |
+| `--audit` |  | open a saved audit v1 JSON report |
+| `--port` | `0` | local port (0 selects an unused port) |
+| `--proposal` |  | inspect a frozen candidate using the local watcher |
+| `--sample` |  | explore the bundled demonstration without a watcher |
+
 ## snugbox doctor
 
 Check the kernel, cgroups, pressure files, zswap, virtualisation and permissions.

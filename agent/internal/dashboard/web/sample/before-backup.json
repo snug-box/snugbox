@@ -1,0 +1,172 @@
+{
+  "timeline": {
+    "from": "2026-11-08T02:00:00Z",
+    "to": "2026-11-08T02:01:00Z",
+    "cadence_seconds": 10,
+    "resolution_seconds": 10,
+    "display_bucket_seconds": 10,
+    "samples": 6,
+    "expected_samples": 6,
+    "coverage": 1,
+    "gaps": [],
+    "points": [
+      {
+        "time": "2026-11-08T02:00:00Z",
+        "host_hard_bytes": 2684354560,
+        "working_set_bytes": 2684354560,
+        "workload_hard_bytes": 2684354560
+      },
+      {
+        "time": "2026-11-08T02:00:10Z",
+        "host_hard_bytes": 2684354560,
+        "working_set_bytes": 2684354560,
+        "workload_hard_bytes": 2684354560
+      },
+      {
+        "time": "2026-11-08T02:00:20Z",
+        "host_hard_bytes": 2684354560,
+        "working_set_bytes": 2684354560,
+        "workload_hard_bytes": 2684354560
+      },
+      {
+        "time": "2026-11-08T02:00:30Z",
+        "host_hard_bytes": 2684354560,
+        "working_set_bytes": 2684354560,
+        "workload_hard_bytes": 2684354560
+      },
+      {
+        "time": "2026-11-08T02:00:40Z",
+        "host_hard_bytes": 2684354560,
+        "working_set_bytes": 2684354560,
+        "workload_hard_bytes": 2684354560
+      },
+      {
+        "time": "2026-11-08T02:00:50Z",
+        "host_hard_bytes": 2684354560,
+        "working_set_bytes": 2684354560,
+        "workload_hard_bytes": 2684354560
+      }
+    ],
+    "selected": {
+      "time": "2026-11-08T02:00:00Z",
+      "host_hard_bytes": 2684354560,
+      "working_set_bytes": 2684354560,
+      "workload_hard_bytes": 2684354560,
+      "contributors": [
+        {
+          "id": "proc:worker",
+          "kind": "group",
+          "name": "worker",
+          "hard_bytes": 2684354560,
+          "working_set_bytes": 2684354560,
+          "current_bytes": 2684354560
+        }
+      ],
+      "attribution": "Workloads observed at this timestamp. Services identify units and process groups identify programs."
+    }
+  },
+  "details": [
+    {
+      "time": "2026-11-08T02:00:00Z",
+      "host_hard_bytes": 2684354560,
+      "working_set_bytes": 2684354560,
+      "workload_hard_bytes": 2684354560,
+      "contributors": [
+        {
+          "id": "proc:worker",
+          "kind": "group",
+          "name": "worker",
+          "hard_bytes": 2684354560,
+          "working_set_bytes": 2684354560,
+          "current_bytes": 2684354560
+        }
+      ],
+      "attribution": "Workloads observed at this timestamp. Services identify units and process groups identify programs."
+    },
+    {
+      "time": "2026-11-08T02:00:10Z",
+      "host_hard_bytes": 2684354560,
+      "working_set_bytes": 2684354560,
+      "workload_hard_bytes": 2684354560,
+      "contributors": [
+        {
+          "id": "proc:worker",
+          "kind": "group",
+          "name": "worker",
+          "hard_bytes": 2684354560,
+          "working_set_bytes": 2684354560,
+          "current_bytes": 2684354560
+        }
+      ],
+      "attribution": "Workloads observed at this timestamp. Services identify units and process groups identify programs."
+    },
+    {
+      "time": "2026-11-08T02:00:20Z",
+      "host_hard_bytes": 2684354560,
+      "working_set_bytes": 2684354560,
+      "workload_hard_bytes": 2684354560,
+      "contributors": [
+        {
+          "id": "proc:worker",
+          "kind": "group",
+          "name": "worker",
+          "hard_bytes": 2684354560,
+          "working_set_bytes": 2684354560,
+          "current_bytes": 2684354560
+        }
+      ],
+      "attribution": "Workloads observed at this timestamp. Services identify units and process groups identify programs."
+    },
+    {
+      "time": "2026-11-08T02:00:30Z",
+      "host_hard_bytes": 2684354560,
+      "working_set_bytes": 2684354560,
+      "workload_hard_bytes": 2684354560,
+      "contributors": [
+        {
+          "id": "proc:worker",
+          "kind": "group",
+          "name": "worker",
+          "hard_bytes": 2684354560,
+          "working_set_bytes": 2684354560,
+          "current_bytes": 2684354560
+        }
+      ],
+      "attribution": "Workloads observed at this timestamp. Services identify units and process groups identify programs."
+    },
+    {
+      "time": "2026-11-08T02:00:40Z",
+      "host_hard_bytes": 2684354560,
+      "working_set_bytes": 2684354560,
+      "workload_hard_bytes": 2684354560,
+      "contributors": [
+        {
+          "id": "proc:worker",
+          "kind": "group",
+          "name": "worker",
+          "hard_bytes": 2684354560,
+          "working_set_bytes": 2684354560,
+          "current_bytes": 2684354560
+        }
+      ],
+      "attribution": "Workloads observed at this timestamp. Services identify units and process groups identify programs."
+    },
+    {
+      "time": "2026-11-08T02:00:50Z",
+      "host_hard_bytes": 2684354560,
+      "working_set_bytes": 2684354560,
+      "workload_hard_bytes": 2684354560,
+      "contributors": [
+        {
+          "id": "proc:worker",
+          "kind": "group",
+          "name": "worker",
+          "hard_bytes": 2684354560,
+          "working_set_bytes": 2684354560,
+          "current_bytes": 2684354560
+        }
+      ],
+      "attribution": "Workloads observed at this timestamp. Services identify units and process groups identify programs."
+    }
+  ]
+}
