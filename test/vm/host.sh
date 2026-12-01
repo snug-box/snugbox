@@ -87,6 +87,19 @@ fetch() {
 # throwaway machines can live with.
 verify_download() {
 	sums_url=$1 pattern=$2 algo=$3
+	if [ "${SNUGBOX_VM_OFFLINE:-0}" = 1 ]; then
+		for stamp in "$cache"/*.ok; do
+			image=${stamp%.ok}
+			[ -f "$image" ] || continue
+			printf '%s\n' "${image##*/}" | grep -Eq "^($pattern)$" || continue
+			want=$(cat "$stamp")
+			got=$("${algo}sum" "$image" | cut -d' ' -f1)
+			[ "$got" = "$want" ] || return 1
+			echo "$image"
+			return 0
+		done
+		return 1
+	fi
 	eff=$(curl -fsSL --proto '=https' --retry 3 -o "$work/sums" -w '%{url_effective}' "$sums_url") || return 1
 	# The pattern goes in through the environment, where awk doesn't read
 	# backslashes as escapes.
@@ -175,12 +188,14 @@ run_one() {
 	done
 
 	start_vm() {
+		restriction=
+		[ "${SNUGBOX_VM_OFFLINE:-0}" != 1 ] || restriction=restrict=on,
 		qemu-system-x86_64 -enable-kvm -machine q35 -cpu host -smp 2 -m 2048 \
 			-nographic -monitor none \
 			-serial "file:$work/$name.console.log" \
 			-drive file="$disk",if=virtio,format=qcow2 \
 			-drive file="$seed_img",if=virtio,format=raw \
-			-netdev user,id=n0,hostfwd=tcp:127.0.0.1:$port-:22 \
+			-netdev "user,id=n0,${restriction}hostfwd=tcp:127.0.0.1:$port-:22" \
 			-device virtio-net-pci,netdev=n0 \
 			>"$work/$name.qemu.log" 2>&1 &
 		echo $!
@@ -215,7 +230,7 @@ run_one() {
 	ssh_vm "sudo mv /tmp/vm-run.sh /opt/snugtest/run.sh && sudo mv /tmp/vm-autoundo.sh /opt/snugtest/autoundo.sh"
 
 	ok=1
-	before() { ssh_vm "sudo sh /opt/snugtest/run.sh before /opt/snugrel 2>&1" | tee "$work/$name.before.log"; }
+	before() { ssh_vm "sudo env SNUGBOX_VM_OFFLINE=${SNUGBOX_VM_OFFLINE:-0} sh /opt/snugtest/run.sh before /opt/snugrel 2>&1" | tee "$work/$name.before.log"; }
 	reboot_vm() {
 		echo "--- $name rebooting $1"
 		ssh_vm "sudo reboot" 2>/dev/null || true
@@ -228,7 +243,7 @@ run_one() {
 	fi
 	if grep -q 'all passed' "$work/$name.before.log"; then
 		if reboot_vm "in the middle of a fix"; then
-			ssh_vm "sudo sh /opt/snugtest/run.sh after /opt/snugrel 2>&1" | tee "$work/$name.after.log" || ok=0
+			ssh_vm "sudo env SNUGBOX_VM_OFFLINE=${SNUGBOX_VM_OFFLINE:-0} sh /opt/snugtest/run.sh after /opt/snugrel 2>&1" | tee "$work/$name.after.log" || ok=0
 			grep -q 'all passed' "$work/$name.after.log" || ok=0
 		else
 			echo "FAIL $name: no SSH after the reboot"
