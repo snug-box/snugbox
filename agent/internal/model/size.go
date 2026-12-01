@@ -139,6 +139,13 @@ type Estimate struct {
 //
 // plus the memory.peak check, the confidence level and the upward signs.
 func Size(s Summary, h History) Estimate {
+	peakSum, peakSampled := KernelPeaks(s)
+	return SizeWithPeaks(s, h, peakSum, peakSampled)
+}
+
+// SizeWithPeaks applies the same sizing rules to a retained interval whose
+// surviving cgroup peak comparison was recorded before raw samples expired.
+func SizeWithPeaks(s Summary, h History, peakSum, peakSampled uint64) Estimate {
 	e := Estimate{Window: s.Window(), Coverage: s.Coverage()}
 
 	e.Need = max(s.HardTotalMax, s.TotalQ999)
@@ -152,7 +159,7 @@ func Size(s Summary, h History) Estimate {
 		e.Headroom, e.HeadroomFrom = burst, HeadroomBurst
 	}
 
-	e.PeakSum, e.PeakSampled = peakCheck(s)
+	e.PeakSum, e.PeakSampled = peakSum, peakSampled
 	if e.PeakSampled > 0 && float64(e.PeakSum) > PeakCheckRatio*float64(e.PeakSampled) {
 		e.PeakAddition = e.PeakSum - e.PeakSampled
 		e.Headroom += e.PeakAddition
@@ -183,10 +190,10 @@ func windowConfidence(window time.Duration, coverage float64) Confidence {
 	}
 }
 
-// Compare only peaks of cgroups present together at the end. A retired
+// KernelPeaks compares only peaks of cgroups present together at the end. A retired
 // workload can contribute to the box's historical maximum, so also bound
 // the comparison by what the live cgroups individually reached.
-func peakCheck(s Summary) (peakSum, sampled uint64) {
+func KernelPeaks(s Summary) (peakSum, sampled uint64) {
 	for _, w := range s.Workloads {
 		if w.PeakAtEnd {
 			peakSum += w.Peak

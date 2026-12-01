@@ -34,11 +34,6 @@ func main() {
 	}
 }
 
-// coldAfter is when the watcher marks its own binary pages cold: by then it
-// has found its workloads and sampled them, so what start-up alone read in
-// is done with.
-const coldAfter = 2 * time.Minute
-
 func run() error {
 	cfg := watch.Config{}
 	flag.StringVar(&cfg.DB, "db", localapi.DefaultDB, "the history database")
@@ -97,16 +92,12 @@ func run() error {
 	go func() { served <- d.Serve(ctx, ln) }()
 
 	log.Info("snugboxd starting", "version", version.Version, "db", cfg.DB, "socket", cfg.Socket)
-	go func() {
-		select {
-		case <-ctx.Done():
-		case <-time.After(coldAfter):
-			if err := adviseCold(); err != nil {
-				log.Debug("could not mark the watcher's own binary cold", "err", err)
-			}
+	runErr := d.Run(ctx, func() {
+		// Discovery and the first analysis have finished using startup code.
+		if err := adviseCold(); err != nil {
+			log.Debug("could not mark the watcher's own binary cold", "err", err)
 		}
-	}()
-	runErr := d.Run(ctx)
+	})
 	stop()
 	closeCtx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()

@@ -1,5 +1,5 @@
-This box pays for 8 GiB and needs 2.84 GiB. A 4 GiB plan fits.
-snug size: 2.34 need + 0.25 headroom + 0.25 cache. Confidence low: Early estimate from 60 seconds of data. Keep watching for a week before changing plans.
+This box pays for 8 GiB. Its estimated need is 2.84 GiB. Keep watching before changing plans.
+snug size: 2.34 need + 0.25 headroom + 0.25 cache. Confidence low: Early estimate from 60 seconds at 100% coverage. Keep watching for a week before changing plans.
 
 PLANS THAT FIT plan              vCPU    memory     usable        disk  a month   saving  how
   Hetzner      CPX22                2  3.73 GiB   3.46 GiB   74.51 GiB   $23.59   $24.41  new server

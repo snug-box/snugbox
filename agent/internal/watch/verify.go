@@ -448,7 +448,10 @@ func (v *verifier) changes(now time.Time) localapi.Changes {
 	}
 	for _, tx := range v.list {
 		c := localapi.Change{ID: tx.GetId(), Kind: helperapi.KindOf(tx.GetFix()), State: helperapi.StateName(tx.GetState()),
-			Started: tx.GetStarted().AsTime(), Since: tx.GetStateSince().AsTime(), Reason: tx.GetReason(), Cgroups: tx.GetCgroups()}
+			Started: tx.GetStarted().AsTime(), Since: tx.GetStateSince().AsTime(), Reason: tx.GetReason(), Cgroups: tx.GetCgroups(), UndoActor: tx.GetUndoActor()}
+		if tx.GetVerifyStarted() != nil {
+			c.VerifyStarted = tx.GetVerifyStarted().AsTime()
+		}
 		for _, ch := range tx.GetChanges() {
 			c.Changes = append(c.Changes, localapi.ChangeItem{Target: ch.GetTarget(), Old: ch.GetOldValue(), New: ch.GetNewValue(), File: ch.GetFile(), Manual: ch.GetManual()})
 		}

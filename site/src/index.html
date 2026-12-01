@@ -47,38 +47,39 @@
     </div>
   </header>
 
-  <main id="main">
+  <main id="main" tabindex="-1">
     <div class="hero">
       <div class="wrap">
         <div>
-          <h1>Find the RAM your Linux server needs.</h1>
-          <p class="lede">See what each service and Docker container uses. Preview reversible fixes and use real memory history to choose a VPS plan.</p>
+          <h1>Size your Linux server for the work it runs.</h1>
+          <p class="lede">For operators choosing a VPS plan. Measure memory demand, inspect the workloads behind a peak and check whether a smaller server could have covered the next backup.</p>
           <div class="launch-actions">
-            <a class="btn btn-accent" href="/docs/install/">Install Snugbox</a>
-            <a class="btn btn-outline" href="https://github.com/snug-box/snugbox">View source</a>
+            <a class="btn btn-accent" href="/sample/">Explore a sample audit</a>
+            <a class="btn btn-outline" href="#backup">Watch the backup check</a>
           </div>
-          <p class="hero-note">Open source under Apache 2.0. Linux on x86-64 and Arm64.</p>
+          <p class="hero-note">The sample opens in your browser with local demonstration data. No installation or account required.</p>
         </div>
-        <figure class="term">
-          <div class="term-bar" aria-hidden="true"><span class="dot"></span><span class="dot"></span><span class="dot"></span><span class="term-title"><svg class="mark" viewBox="0 0 64 64"><use href="#logo-mark"/></svg>snugbox</span></div>
-<pre class="term-body"><span class="t-dim">$</span> sudo snugbox audit
-<span class="t-dim">Read-only. Sampled for 60 seconds.</span>
-
-<span class="t-head">SUMMARY</span>
-  Pays for    8 GiB
-  Needs       <span class="t-amber">2.84 GiB</span>
-  Waste       <span class="t-red">5.16 GiB</span>
-  Fits        <span class="t-green">4 GiB plan</span>
-  Saves       <span class="t-green">$24.00 a month</span>
-
-<span class="t-head">FIXES</span>
-  4 ready, each with an undo</pre>
-          <div class="term-meter" aria-hidden="true"><span class="need"></span><span class="waste"></span></div>
-          <figcaption class="term-cap">Example output from a server with 8 GiB, shortened.</figcaption>
+        <figure class="product-shot">
+          <a href="/sample/?view=candidate" aria-label="Open the Sunday backup candidate check">
+            <picture><source media="(max-width: 620px)" srcset="/media/candidate-mobile.png" width="390" height="844">
+            <img src="/media/candidate-desktop.png" width="1440" height="1000" alt="Snugbox rules out a smaller plan after a 3,840 MiB backup minute exceeded 3,584 MiB of usable RAM." fetchpriority="high"></picture>
+          </a>
+          <figcaption>Sunday backup · Local demonstration in the Snugbox operator dashboard</figcaption>
         </figure>
       </div>
     </div>
 
+    <section class="section backup-story" id="backup" aria-labelledby="backup-title">
+      <div class="wrap">
+        <div class="story-intro"><h2 id="backup-title">Would the smaller plan have covered Sunday’s backup?</h2>
+        <p>The original audit put the server’s requirement at <strong>3,072 MiB</strong>. The proposed plan offered <strong>3,584 MiB</strong> of usable RAM. During the backup, one measured minute required <strong>3,840 MiB</strong>. The decision was to keep the current plan.</p></div>
+        <figure class="walkthrough"><video controls playsinline preload="none" width="1280" height="800" poster="/media/interval-desktop.png" aria-label="Recorded local backup investigation" aria-describedby="walkthrough-caption">
+          <source src="/media/backup-walkthrough.webm" type="video/webm"><track default kind="captions" srclang="en" label="English" src="/media/backup.vtt"></video>
+          <figcaption id="walkthrough-caption">Local demonstration. Open the frozen proposal, read the 256 MiB shortfall, then select the deciding minute to see which workloads ran together.</figcaption>
+        </figure>
+        <p><a href="/sample/?view=candidate">Inspect the backup evidence</a> · <a href="/sample/?view=candidate&amp;case=backup_unobserved">See what happens when the backup was unobserved</a></p>
+      </div>
+    </section>
     <section class="section" id="what" aria-labelledby="what-title">
       <div class="wrap">
         <h2 id="what-title">From memory usage to a VPS plan</h2>

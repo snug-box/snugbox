@@ -7,7 +7,8 @@
   "window_seconds": 60,
   "samples": 31,
   "root": true,
-  "headline": "This box pays for 8 GiB and needs 2.84 GiB. A 4 GiB plan fits.",
+  "headline": "This box pays for 8 GiB. Its estimated need is 2.84 GiB. Keep watching before changing plans.",
+  "direction": "keep_watching",
   "machine": {
     "kernel": "6.8.0-45-generic",
     "os": "Ubuntu 24.04.1 LTS",
@@ -30,6 +31,16 @@
     "from_metadata": true
   },
   "estimate": {
+    "inputs": {
+      "hard_max_bytes": 2193928192,
+      "working_set_q999_bytes": 2508500992,
+      "max_rise_bytes": 83886080,
+      "base_headroom_bytes": 268435456,
+      "hot_file_q99_bytes": 314572800,
+      "kernel_peak_sum_bytes": 3076829184,
+      "kernel_peak_sampled_bytes": 3055857664
+    },
+    "confidence_reason": "Early estimate from 60 seconds at 100% coverage. Keep watching for a week before changing plans.",
     "need_bytes": 2508500992,
     "need_from_hard": false,
     "headroom_bytes": 268435456,
@@ -41,6 +52,10 @@
     "coverage": 1,
     "cache_overestimate": false,
     "upward": {
+      "pressure_available": true,
+      "oom_available": true,
+      "swap_available": true,
+      "pressure_basis_seconds": 864060,
       "any": false,
       "pressure_full_share": 0,
       "pressure_since_boot": true,

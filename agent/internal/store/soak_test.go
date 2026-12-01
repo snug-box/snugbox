@@ -9,8 +9,47 @@ import (
 	"testing"
 	"time"
 
+	"snugbox.dev/snugbox/agent/internal/investigate"
 	"snugbox.dev/snugbox/agent/internal/model"
 )
+
+// BenchmarkRetainedInvestigation uses a disposable copy of the soak database.
+// It measures the operator's queries independently of the sampling budget.
+func BenchmarkRetainedInvestigation(b *testing.B) {
+	db := os.Getenv("SNUGBOX_BENCH_DB")
+	if db == "" {
+		b.Skip("supply a copy of the 50-workload soak database")
+	}
+	ctx := context.Background()
+	s, err := Open(ctx, db)
+	if err != nil {
+		b.Fatal(err)
+	}
+	defer s.Close()
+	var newest int64
+	if err := s.db.QueryRowContext(ctx, "SELECT max(t) FROM box_1m").Scan(&newest); err != nil {
+		b.Fatal(err)
+	}
+	end := time.Unix(newest+60, 0).UTC()
+	b.Run("Timeline30Days", func(b *testing.B) {
+		w := investigate.Window{From: end.Add(-30 * 24 * time.Hour), To: end}
+		for b.Loop() {
+			h, err := s.Timeline(ctx, w, nil, 10*time.Second)
+			if err != nil || h.Samples == 0 || len(h.Points) > 240 {
+				b.Fatalf("timeline points %d samples %d err %v", len(h.Points), h.Samples, err)
+			}
+		}
+	})
+	b.Run("Candidate24Hours", func(b *testing.B) {
+		w := investigate.Window{From: end.Add(-24 * time.Hour), To: end}
+		for b.Loop() {
+			h, err := s.CandidateEvidence(ctx, w, w.From.Add(-time.Hour), end, "/system.slice/budget-load-1.service", 10*time.Second)
+			if err != nil || h.Decisive == nil || h.Samples == 0 {
+				b.Fatalf("candidate samples %d err %v", h.Samples, err)
+			}
+		}
+	})
+}
 
 // soakWorkloads is the number of workloads blueprint section 9.4 sizes the
 // budgets for. They are named like test/budget's services, so a database

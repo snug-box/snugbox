@@ -256,6 +256,9 @@ message Transaction {
   string reason = 8;
   // Whether the automatic undo of a failed verification may undo it.
   bool auto_undo = 9;
+  // Actor and verification start recorded in the local helper journal.
+  string undo_actor = 10;
+  google.protobuf.Timestamp verify_started = 11;
 }
 
 // State is where a transaction is in the apply engine of blueprint section

@@ -69,7 +69,7 @@ if [ -d /etc/cron.d ]; then
 	echo "0 3 * * * root /usr/bin/true --password=$password --key=$key" >"$cronfile"
 fi
 if [ "$docker_ok" = 1 ]; then
-	docker run -d --name secret-it -e "DB_PASSWORD=$password" -e "AWS_ACCESS_KEY_ID=$key" busybox:1.37 sleep 3600 >/dev/null
+	docker run -d --name secret-it -e "DB_PASSWORD=$password" -e "AWS_ACCESS_KEY_ID=$key" "${SNUGBOX_TEST_IMAGE:-busybox:1.37}" sleep 3600 >/dev/null
 fi
 planted="a service's command line and environment"
 [ ! -f "$cronfile" ] || planted="$planted, a crontab line"

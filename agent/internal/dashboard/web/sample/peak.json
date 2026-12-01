@@ -1,0 +1,115 @@
+{
+  "timeline": {
+    "from": "2026-11-01T08:00:00Z",
+    "to": "2026-11-01T08:01:00Z",
+    "cadence_seconds": 10,
+    "resolution_seconds": 10,
+    "display_bucket_seconds": 10,
+    "samples": 2,
+    "expected_samples": 6,
+    "coverage": 0.3333333333333333,
+    "gaps": [
+      {
+        "from": "2026-11-01T08:00:10Z",
+        "to": "2026-11-01T08:00:50Z"
+      }
+    ],
+    "points": [
+      {
+        "time": "2026-11-01T08:00:00Z",
+        "host_hard_bytes": 734003200,
+        "working_set_bytes": 734003200,
+        "workload_hard_bytes": 734003200
+      },
+      {
+        "time": "2026-11-01T08:00:50Z",
+        "host_hard_bytes": 629145600,
+        "working_set_bytes": 629145600,
+        "workload_hard_bytes": 629145600
+      }
+    ],
+    "selected": {
+      "time": "2026-11-01T08:00:00Z",
+      "host_hard_bytes": 734003200,
+      "working_set_bytes": 734003200,
+      "workload_hard_bytes": 734003200,
+      "contributors": [
+        {
+          "id": "container:old",
+          "kind": "container",
+          "name": "app",
+          "hard_bytes": 629145600,
+          "working_set_bytes": 629145600,
+          "hot_file_bytes": 0,
+          "current_bytes": 0
+        },
+        {
+          "id": "/backup.service",
+          "kind": "service",
+          "name": "backup.service",
+          "hard_bytes": 104857600,
+          "working_set_bytes": 104857600,
+          "hot_file_bytes": 0,
+          "current_bytes": 0
+        }
+      ],
+      "attribution": "Workloads observed at this timestamp. Services identify units and process groups identify programs."
+    }
+  },
+  "details": [
+    {
+      "time": "2026-11-01T08:00:00Z",
+      "host_hard_bytes": 734003200,
+      "working_set_bytes": 734003200,
+      "workload_hard_bytes": 734003200,
+      "contributors": [
+        {
+          "id": "container:old",
+          "kind": "container",
+          "name": "app",
+          "hard_bytes": 629145600,
+          "working_set_bytes": 629145600,
+          "hot_file_bytes": 0,
+          "current_bytes": 0
+        },
+        {
+          "id": "/backup.service",
+          "kind": "service",
+          "name": "backup.service",
+          "hard_bytes": 104857600,
+          "working_set_bytes": 104857600,
+          "hot_file_bytes": 0,
+          "current_bytes": 0
+        }
+      ],
+      "attribution": "Workloads observed at this timestamp. Services identify units and process groups identify programs."
+    },
+    {
+      "time": "2026-11-01T08:00:50Z",
+      "host_hard_bytes": 629145600,
+      "working_set_bytes": 629145600,
+      "workload_hard_bytes": 629145600,
+      "contributors": [
+        {
+          "id": "/backup.service",
+          "kind": "service",
+          "name": "backup.service",
+          "hard_bytes": 524288000,
+          "working_set_bytes": 524288000,
+          "hot_file_bytes": 0,
+          "current_bytes": 0
+        },
+        {
+          "id": "container:new",
+          "kind": "container",
+          "name": "app",
+          "hard_bytes": 104857600,
+          "working_set_bytes": 104857600,
+          "hot_file_bytes": 0,
+          "current_bytes": 0
+        }
+      ],
+      "attribution": "Workloads observed at this timestamp. Services identify units and process groups identify programs."
+    }
+  ]
+}

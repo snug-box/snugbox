@@ -31,25 +31,38 @@ func (s Stat) Has(key string) bool {
 // unsigned decimal number. Lines in any other shape are skipped and counted in
 // the second result, so one odd line does not cost the whole sample.
 func ParseStat(b []byte) (Stat, int) {
-	s := make(Stat, 72)
+	s := make(Stat)
+	return s, s.Parse(b)
+}
+
+// Parse replaces the counters in s with those from b and returns the number
+// of malformed lines. A sampler can reuse the map across kernel files.
+func (s Stat) Parse(b []byte) int {
+	clear(s)
 	skipped := 0
 	for line := range strings.Lines(string(b)) {
-		f := strings.Fields(line)
-		if len(f) == 0 {
+		var key, value string
+		for field := range strings.FieldsSeq(line) {
+			if key == "" {
+				key = field
+			} else if value == "" {
+				value = field
+			} else {
+				value = ""
+				break
+			}
+		}
+		if key == "" {
 			continue
 		}
-		if len(f) != 2 {
-			skipped++
-			continue
-		}
-		n, err := strconv.ParseUint(f[1], 10, 64)
+		n, err := strconv.ParseUint(value, 10, 64)
 		if err != nil {
 			skipped++
 			continue
 		}
-		s[f[0]] = n
+		s[key] = n
 	}
-	return s, skipped
+	return skipped
 }
 
 // ParseMeminfo parses /proc/meminfo. Lines printed in kB are converted to

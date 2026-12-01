@@ -51,6 +51,8 @@ func Markdown(w io.Writer, r *audit.Result, version string) error {
 	}
 	p("| Confidence | %s | %s |", e.Confidence, ConfidenceDetail(e))
 	p("")
+	p("%s", sizingDetail(r))
+	p("")
 
 	p("## Risks")
 	p("")

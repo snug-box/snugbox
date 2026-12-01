@@ -1,0 +1,57 @@
+{
+  "candidate": "example/backup-4",
+  "model": "sizing-v1.minute-v1",
+  "catalogue_checked": "2026-11-01",
+  "usable_bytes": 3758096384,
+  "usable_estimated": true,
+  "baseline": {
+    "from": "2026-10-25T01:00:00Z",
+    "to": "2026-11-08T01:00:00Z"
+  },
+  "baseline_required_bytes": 3221225472,
+  "baseline_confidence": "high",
+  "baseline_coverage": 1,
+  "cutoff": "2026-11-08T01:00:00Z",
+  "critical_window": {
+    "from": "2026-11-08T02:00:00Z",
+    "to": "2026-11-08T02:02:00Z"
+  },
+  "timezone": "UTC",
+  "mode": "independent follow-up",
+  "critical_workload": "selected workload (identifier redacted)",
+  "workload_evidence": "No retained observation verifies the requested workload.",
+  "coverage": 1,
+  "samples": 12,
+  "expected_samples": 12,
+  "decisive_minute": {
+    "from": "2026-11-08T02:00:00Z",
+    "to": "2026-11-08T02:01:00Z",
+    "required_bytes": 3221225472,
+    "complete_model_inputs": true
+  },
+  "worst_margin_bytes": 536870912,
+  "decision_window": {
+    "from": "2026-11-08T02:00:00Z",
+    "to": "2026-11-08T02:01:00Z"
+  },
+  "contributors": [
+    {
+      "id": "",
+      "kind": "group",
+      "name": "Workload 1",
+      "hard_bytes": 2684354560,
+      "working_set_bytes": 2684354560,
+      "current_bytes": 2684354560
+    }
+  ],
+  "attribution": "Workloads observed at this timestamp. Services identify units and process groups identify programs.",
+  "contributor_time": "2026-11-08T02:00:00Z",
+  "verdict": "more_observation_needed",
+  "reason": "The requested workload has no verified run in this window.",
+  "next_action": "Check again after the critical window and the next watcher checkpoint.",
+  "unknowns": [
+    "Database performance with a smaller cache is unmeasured.",
+    "Disk and transfer constraints use the frozen observations."
+  ],
+  "currency": "USD"
+}

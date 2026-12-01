@@ -81,14 +81,16 @@ func (u Usage) chargedKernel() uint64 {
 // BoxUsage is one reading of the box-wide files: /proc/meminfo, /proc/vmstat,
 // /proc/pressure/memory and /proc/stat.
 type BoxUsage struct {
-	MemTotal      uint64
-	MemAvailable  uint64
-	Slab          uint64
-	PageTables    uint64
-	KernelStack   uint64
-	AnonHugePages uint64
-	SwapTotal     uint64
-	SwapFree      uint64
+	// Missing counter flags preserve unread signals through minute rollups.
+	MissingOOM, MissingSwap bool
+	MemTotal                uint64
+	MemAvailable            uint64
+	Slab                    uint64
+	PageTables              uint64
+	KernelStack             uint64
+	AnonHugePages           uint64
+	SwapTotal               uint64
+	SwapFree                uint64
 	// PressureSome and PressureFull are cumulative since boot. HasPressure is
 	// false on kernels without pressure stall information.
 	PressureSome time.Duration

@@ -1896,7 +1896,10 @@ type Transaction struct {
 	// Why it was undone, reopened or failed.
 	Reason string `protobuf:"bytes,8,opt,name=reason,proto3" json:"reason,omitempty"`
 	// Whether the automatic undo of a failed verification may undo it.
-	AutoUndo      bool `protobuf:"varint,9,opt,name=auto_undo,json=autoUndo,proto3" json:"auto_undo,omitempty"`
+	AutoUndo bool `protobuf:"varint,9,opt,name=auto_undo,json=autoUndo,proto3" json:"auto_undo,omitempty"`
+	// Actor and verification start recorded in the local helper journal.
+	UndoActor     string                 `protobuf:"bytes,10,opt,name=undo_actor,json=undoActor,proto3" json:"undo_actor,omitempty"`
+	VerifyStarted *timestamppb.Timestamp `protobuf:"bytes,11,opt,name=verify_started,json=verifyStarted,proto3" json:"verify_started,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -1992,6 +1995,20 @@ func (x *Transaction) GetAutoUndo() bool {
 		return x.AutoUndo
 	}
 	return false
+}
+
+func (x *Transaction) GetUndoActor() string {
+	if x != nil {
+		return x.UndoActor
+	}
+	return ""
+}
+
+func (x *Transaction) GetVerifyStarted() *timestamppb.Timestamp {
+	if x != nil {
+		return x.VerifyStarted
+	}
+	return nil
 }
 
 type Progress struct {
@@ -2429,7 +2446,7 @@ const file_snugbox_helper_v1_helper_proto_rawDesc = "" +
 	"\vtransaction\x18\x01 \x01(\v2\x1e.snugbox.helper.v1.TransactionR\vtransaction\"\r\n" +
 	"\vListRequest\"R\n" +
 	"\fListResponse\x12B\n" +
-	"\ftransactions\x18\x01 \x03(\v2\x1e.snugbox.helper.v1.TransactionR\ftransactions\"\xee\x02\n" +
+	"\ftransactions\x18\x01 \x03(\v2\x1e.snugbox.helper.v1.TransactionR\ftransactions\"\xd0\x03\n" +
 	"\vTransaction\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12(\n" +
 	"\x03fix\x18\x02 \x01(\v2\x16.snugbox.helper.v1.FixR\x03fix\x12.\n" +
@@ -2440,7 +2457,11 @@ const file_snugbox_helper_v1_helper_proto_rawDesc = "" +
 	"\acgroups\x18\x06 \x03(\tR\acgroups\x123\n" +
 	"\achanges\x18\a \x03(\v2\x19.snugbox.helper.v1.ChangeR\achanges\x12\x16\n" +
 	"\x06reason\x18\b \x01(\tR\x06reason\x12\x1b\n" +
-	"\tauto_undo\x18\t \x01(\bR\bautoUndo\"R\n" +
+	"\tauto_undo\x18\t \x01(\bR\bautoUndo\x12\x1d\n" +
+	"\n" +
+	"undo_actor\x18\n" +
+	" \x01(\tR\tundoActor\x12A\n" +
+	"\x0everify_started\x18\v \x01(\v2\x1a.google.protobuf.TimestampR\rverifyStarted\"R\n" +
 	"\bProgress\x12.\n" +
 	"\x05state\x18\x01 \x01(\x0e2\x18.snugbox.helper.v1.StateR\x05state\x12\x16\n" +
 	"\x06detail\x18\x02 \x01(\tR\x06detail\"\x13\n" +
@@ -2604,15 +2625,16 @@ var file_snugbox_helper_v1_helper_proto_depIdxs = []int32{
 	33, // 33: snugbox.helper.v1.Transaction.started:type_name -> google.protobuf.Timestamp
 	33, // 34: snugbox.helper.v1.Transaction.state_since:type_name -> google.protobuf.Timestamp
 	19, // 35: snugbox.helper.v1.Transaction.changes:type_name -> snugbox.helper.v1.Change
-	3,  // 36: snugbox.helper.v1.Progress.state:type_name -> snugbox.helper.v1.State
-	33, // 37: snugbox.helper.v1.Container.started:type_name -> google.protobuf.Timestamp
-	30, // 38: snugbox.helper.v1.ContainersResponse.containers:type_name -> snugbox.helper.v1.Container
-	4,  // 39: snugbox.helper.v1.Error.code:type_name -> snugbox.helper.v1.ErrorCode
-	40, // [40:40] is the sub-list for method output_type
-	40, // [40:40] is the sub-list for method input_type
-	40, // [40:40] is the sub-list for extension type_name
-	40, // [40:40] is the sub-list for extension extendee
-	0,  // [0:40] is the sub-list for field type_name
+	33, // 36: snugbox.helper.v1.Transaction.verify_started:type_name -> google.protobuf.Timestamp
+	3,  // 37: snugbox.helper.v1.Progress.state:type_name -> snugbox.helper.v1.State
+	33, // 38: snugbox.helper.v1.Container.started:type_name -> google.protobuf.Timestamp
+	30, // 39: snugbox.helper.v1.ContainersResponse.containers:type_name -> snugbox.helper.v1.Container
+	4,  // 40: snugbox.helper.v1.Error.code:type_name -> snugbox.helper.v1.ErrorCode
+	41, // [41:41] is the sub-list for method output_type
+	41, // [41:41] is the sub-list for method input_type
+	41, // [41:41] is the sub-list for extension type_name
+	41, // [41:41] is the sub-list for extension extendee
+	0,  // [0:41] is the sub-list for field type_name
 }
 
 func init() { file_snugbox_helper_v1_helper_proto_init() }

@@ -164,6 +164,7 @@ func Terminal(w io.Writer, r *audit.Result, version string, p Painter, saved str
 	for _, l := range summaryLines(r, p) {
 		line(l)
 	}
+	line("  ", sizingDetail(r))
 	line()
 	line(p.paint(heading, "RISKS"))
 	for _, s := range RiskLines(r) {
@@ -264,6 +265,9 @@ func payDetail(r *audit.Result) string {
 // fitDetail names the best plan to move to: the cheapest on the box's own
 // provider, which is usually the least work, or the cheapest overall.
 func fitDetail(r *audit.Result) string {
+	if r.Direction() == "keep_watching" {
+		return "provisional capacity, keep watching before changing plans"
+	}
 	a := r.Advice
 	if len(a.Options) == 0 {
 		return ""

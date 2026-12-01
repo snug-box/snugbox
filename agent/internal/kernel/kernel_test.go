@@ -73,6 +73,10 @@ func TestParseStat(t *testing.T) {
 	if skipped != 3 {
 		t.Errorf("skipped = %d, want 3", skipped)
 	}
+	skipped = s.Parse([]byte(" \tusage_usec\t7\nusage_usec\u20039\nextra 3 4\nmissing\n"))
+	if skipped != 2 || len(s) != 1 || s.Get("usage_usec") != 9 || s.Has("anon") {
+		t.Errorf("reused stat contains %v and skipped %d lines", s, skipped)
+	}
 }
 
 func TestParsePressure(t *testing.T) {

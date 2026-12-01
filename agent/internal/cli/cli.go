@@ -175,7 +175,7 @@ func newRoot(e *env) *cobra.Command {
 	}
 	root.SetVersionTemplate("snugbox {{.Version}}\n")
 	root.SetFlagErrorFunc(usageError)
-	root.AddCommand(newAudit(e), newTop(e), newFit(e), newUndo(e), newPlan(e), newReport(e), newWatch(e), newPause(e), newResume(e), newDoctor(e),
+	root.AddCommand(newAudit(e), newHistory(e), newCandidate(e), newDashboard(e), newTop(e), newFit(e), newUndo(e), newPlan(e), newReport(e), newWatch(e), newPause(e), newResume(e), newDoctor(e),
 		newSelfUpdate(e), newVersion(e))
 	// cobra adds its help and completion commands when the command line
 	// runs; adding them now lets wrapAll reach them too.

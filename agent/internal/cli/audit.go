@@ -3,6 +3,7 @@ package cli
 import (
 	"bytes"
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"os"
@@ -201,6 +202,7 @@ func newPlan(e *env) *cobra.Command {
 		d        time.Duration
 		offline  bool
 		provider string
+		explain  string
 	)
 	cmd := &cobra.Command{
 		Use:   "plan",
@@ -215,11 +217,23 @@ func newPlan(e *env) *cobra.Command {
 			if err != nil {
 				return err
 			}
+			if explain != "" {
+				a := r.Advice
+				if a.Catalogue == nil {
+					return fmt.Errorf("the local plan catalogue is unavailable")
+				}
+				p, err := a.Catalogue.Lookup(explain)
+				if err != nil {
+					return usageError(cmd, err)
+				}
+				return json.NewEncoder(e.stdout).Encode(a.Catalogue.Assess(p, r.Estimate.Snug, a.Box, a.Current, a.Withheld))
+			}
 			return report.Plans(e.stdout, r, strings.ToLower(provider), report.Painter{Color: e.color})
 		},
 	}
 	cmd.Flags().DurationVar(&d, "for", audit.DefaultDuration, "how long to sample first, from 10s to 1h")
 	cmd.Flags().BoolVar(&offline, "offline", false, "don't ask the cloud metadata service which provider this is")
 	cmd.Flags().StringVar(&provider, "provider", "", "show only this provider: digitalocean, hetzner, linode, vultr or aws")
+	cmd.Flags().StringVar(&explain, "explain", "", "show one provider/plan's constraints and bundled price as JSON")
 	return cmd
 }

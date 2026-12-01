@@ -13,7 +13,10 @@
 #
 # With no distro named it runs them all. The release folder holds the
 # tarballs, packages and helper-<arch>.test built by test/vm/prepare.sh.
+# SNUGBOX_VM_REHEARSAL=1 runs the native package journey with cached images.
+# SNUGBOX_VM_PRIOR_DIR supplies an earlier package for an upgrade rehearsal.
 set -eu
+if [ "${SNUGBOX_VM_REHEARSAL:-0}" = 1 ]; then export SNUGBOX_VM_OFFLINE=1; fi
 
 rel=${1:?usage: host.sh <release-dir> [distro ...]}
 shift || true
@@ -87,6 +90,19 @@ fetch() {
 # throwaway machines can live with.
 verify_download() {
 	sums_url=$1 pattern=$2 algo=$3
+	if [ "${SNUGBOX_VM_OFFLINE:-0}" = 1 ]; then
+		for stamp in "$cache"/*.ok; do
+			image=${stamp%.ok}
+			[ -f "$image" ] || continue
+			printf '%s\n' "${image##*/}" | grep -Eq "^($pattern)$" || continue
+			want=$(cat "$stamp")
+			got=$("${algo}sum" "$image" | cut -d' ' -f1)
+			[ "$got" = "$want" ] || return 1
+			echo "$image"
+			return 0
+		done
+		return 1
+	fi
 	eff=$(curl -fsSL --proto '=https' --retry 3 -o "$work/sums" -w '%{url_effective}' "$sums_url") || return 1
 	# The pattern goes in through the environment, where awk doesn't read
 	# backslashes as escapes.
@@ -175,12 +191,14 @@ run_one() {
 	done
 
 	start_vm() {
+		restriction=
+		[ "${SNUGBOX_VM_OFFLINE:-0}" != 1 ] || restriction=restrict=on,
 		qemu-system-x86_64 -enable-kvm -machine q35 -cpu host -smp 2 -m 2048 \
 			-nographic -monitor none \
 			-serial "file:$work/$name.console.log" \
 			-drive file="$disk",if=virtio,format=qcow2 \
 			-drive file="$seed_img",if=virtio,format=raw \
-			-netdev user,id=n0,hostfwd=tcp:127.0.0.1:$port-:22 \
+			-netdev "user,id=n0,${restriction}hostfwd=tcp:127.0.0.1:$port-:22" \
 			-device virtio-net-pci,netdev=n0 \
 			>"$work/$name.qemu.log" 2>&1 &
 		echo $!
@@ -206,6 +224,47 @@ run_one() {
 		return
 	fi
 
+	if [ "${SNUGBOX_VM_REHEARSAL:-0}" = 1 ]; then
+		rehearse_native() {
+			if ssh_vm 'command -v dpkg >/dev/null'; then
+				ext=deb
+				set -- "$rel"/snugbox_*_amd64.deb
+			else
+				ext=rpm
+				set -- "$rel"/snugbox-*.x86_64.rpm
+			fi
+			[ "$#" -eq 1 ] && [ -f "$1" ] || return 1
+			echo "Current package $(basename "$1")"
+			scp_vm "$1" "$user@127.0.0.1:/tmp/snugbox-current.$ext" || return 1
+			scp_vm "$here/rehearse-package.sh" "$user@127.0.0.1:/tmp/rehearse-package.sh" || return 1
+			first=current
+			if [ -n "${SNUGBOX_VM_PRIOR_DIR:-}" ]; then
+				if [ "$ext" = deb ]; then set -- "$SNUGBOX_VM_PRIOR_DIR"/snugbox_*_amd64.deb; else set -- "$SNUGBOX_VM_PRIOR_DIR"/snugbox-*.x86_64.rpm; fi
+				[ "$#" -eq 1 ] && [ -f "$1" ] || return 1
+				echo "Prior package $(basename "$1")"
+				scp_vm "$1" "$user@127.0.0.1:/tmp/snugbox-prior.$ext" || return 1
+				first=prior
+			fi
+			ssh_vm "sudo sh /tmp/rehearse-package.sh install /tmp/snugbox-$first.$ext" || return 1
+			if ! ssh_vm 'test -r /proc/pressure/memory'; then
+				ssh_vm 'sudo grubby --update-kernel=ALL --args=psi=1' || return 1
+				ssh_vm 'sudo reboot' 2>/dev/null || true
+				sleep 20
+				wait_ssh && ssh_vm 'test -r /proc/pressure/memory' || return 1
+			fi
+			ssh_vm 'sudo sh /tmp/rehearse-package.sh seed' &&
+				ssh_vm "sudo sh /tmp/rehearse-package.sh replace /tmp/snugbox-current.$ext" &&
+				ssh_vm 'sudo sh /tmp/rehearse-package.sh remove'
+		}
+		outcome=FAIL
+		if rehearse_native; then outcome=PASS; fi
+		ssh_vm 'sudo poweroff' 2>/dev/null || true
+		kill "$vm" 2>/dev/null || true
+		echo "$outcome $name"
+		summary="$summary\n$name $outcome"
+		return
+	fi
+
 	ssh_vm "sudo mkdir -p /opt/snugrel /opt/snugtest"
 	for f in "$rel"/snugbox_*_linux_amd64.tar.gz "$rel"/snugbox_*_amd64.deb "$rel"/snugbox-*.x86_64.rpm "$rel"/helper-amd64.test; do
 		[ -f "$f" ] && scp_vm "$f" "$user@127.0.0.1:/tmp/" && ssh_vm "sudo mv /tmp/$(basename "$f") /opt/snugrel/"
@@ -215,7 +274,7 @@ run_one() {
 	ssh_vm "sudo mv /tmp/vm-run.sh /opt/snugtest/run.sh && sudo mv /tmp/vm-autoundo.sh /opt/snugtest/autoundo.sh"
 
 	ok=1
-	before() { ssh_vm "sudo sh /opt/snugtest/run.sh before /opt/snugrel 2>&1" | tee "$work/$name.before.log"; }
+	before() { ssh_vm "sudo env SNUGBOX_VM_OFFLINE=${SNUGBOX_VM_OFFLINE:-0} sh /opt/snugtest/run.sh before /opt/snugrel 2>&1" | tee "$work/$name.before.log"; }
 	reboot_vm() {
 		echo "--- $name rebooting $1"
 		ssh_vm "sudo reboot" 2>/dev/null || true
@@ -228,7 +287,7 @@ run_one() {
 	fi
 	if grep -q 'all passed' "$work/$name.before.log"; then
 		if reboot_vm "in the middle of a fix"; then
-			ssh_vm "sudo sh /opt/snugtest/run.sh after /opt/snugrel 2>&1" | tee "$work/$name.after.log" || ok=0
+			ssh_vm "sudo env SNUGBOX_VM_OFFLINE=${SNUGBOX_VM_OFFLINE:-0} sh /opt/snugtest/run.sh after /opt/snugrel 2>&1" | tee "$work/$name.after.log" || ok=0
 			grep -q 'all passed' "$work/$name.after.log" || ok=0
 		else
 			echo "FAIL $name: no SSH after the reboot"

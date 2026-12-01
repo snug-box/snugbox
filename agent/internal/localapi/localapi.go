@@ -12,10 +12,13 @@ import (
 	"io"
 	"net"
 	"net/http"
+	"net/url"
 	"os"
 	"time"
 
 	"snugbox.dev/snugbox/agent/internal/audit"
+	"snugbox.dev/snugbox/agent/internal/candidate"
+	"snugbox.dev/snugbox/agent/internal/investigate"
 	"snugbox.dev/snugbox/agent/internal/model"
 )
 
@@ -33,6 +36,7 @@ const (
 
 // Status is GET /v1/status.
 type Status struct {
+	HistoryID  string        `json:"history_id,omitempty"`
 	Version    string        `json:"version"`
 	Started    time.Time     `json:"started"`
 	Paused     bool          `json:"paused"`
@@ -99,8 +103,10 @@ type Change struct {
 	Started time.Time `json:"started"`
 	Since   time.Time `json:"since"`
 	// Reason says why a fix was undone, reopened or failed.
-	Reason  string   `json:"reason,omitempty"`
-	Cgroups []string `json:"cgroups,omitempty"`
+	Reason        string    `json:"reason,omitempty"`
+	UndoActor     string    `json:"undo_actor,omitempty"`
+	VerifyStarted time.Time `json:"verify_started,omitzero"`
+	Cgroups       []string  `json:"cgroups,omitempty"`
 	// VerifyEnds is when the 30 minutes of verification end.
 	VerifyEnds time.Time `json:"verify_ends,omitzero"`
 	// Counted is true once a full day, nightly jobs included, has passed
@@ -273,6 +279,25 @@ func (c *Client) Live(ctx context.Context) (Live, error) {
 	var l Live
 	err := c.get(ctx, "/v1/live", &l)
 	return l, err
+}
+
+// Timeline reads synchronized observations from the local watcher.
+func (c *Client) Timeline(ctx context.Context, window investigate.Window, at *time.Time) (investigate.Timeline, error) {
+	q := url.Values{"from": {window.From.Format(time.RFC3339)}, "to": {window.To.Format(time.RFC3339)}}
+	if at != nil {
+		q.Set("at", at.Format(time.RFC3339))
+	}
+	var view investigate.Timeline
+	err := c.get(ctx, "/v1/timeline?"+q.Encode(), &view)
+	return view, err
+}
+
+// CandidateEvidence reads the retained minutes and critical workload for one proposal.
+func (c *Client) CandidateEvidence(ctx context.Context, window investigate.Window, cutoff time.Time, workload string) (candidate.Evidence, error) {
+	q := url.Values{"from": {window.From.Format(time.RFC3339)}, "to": {window.To.Format(time.RFC3339)}, "cutoff": {cutoff.Format(time.RFC3339Nano)}, "workload": {workload}}
+	var evidence candidate.Evidence
+	err := c.get(ctx, "/v1/candidate-evidence?"+q.Encode(), &evidence)
+	return evidence, err
 }
 
 // Events fetches events since a time.

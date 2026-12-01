@@ -73,6 +73,10 @@ func (d *Daemon) analyseNow(ctx context.Context) error {
 		CrashLoops: c.CrashLoops(now), Runs: runs, Cron: jobs, Minutes: minutes,
 	}
 	audit.Assemble(r, d.deps.FS)
+	guards := r.GuardSignals()
+	if err := d.st.RecordCandidateGuards(ctx, now, r.Estimate.Upward, guards.Pressure && guards.OOM && guards.Swap); err != nil {
+		return err
+	}
 	if added, err := d.st.AddSnapshot(ctx, now, r.Estimate); err != nil {
 		return err
 	} else if added {

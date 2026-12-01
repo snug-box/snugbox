@@ -139,6 +139,17 @@ var migrations = []string{
 	// Version 7 replays retained samples with correctLegacyRises in the
 	// same transaction that advances the version.
 	"",
+	// Version 8 records a few scalars per minute used for prospective plan
+	// checks. NULL distinguishes earlier rows and incomplete peak cohorts.
+	`ALTER TABLE box_1m ADD COLUMN evidence_start INTEGER;
+	ALTER TABLE box_1m ADD COLUMN peak_sum INTEGER;
+	ALTER TABLE box_1m ADD COLUMN peak_sampled INTEGER;
+	ALTER TABLE box_1m ADD COLUMN guard_mask INTEGER;
+	ALTER TABLE box_1m ADD COLUMN uncal_max INTEGER;
+	ALTER TABLE box_1m ADD COLUMN cpu_max REAL;
+	INSERT INTO meta(key,value) VALUES('history_id',lower(hex(randomblob(16))));`,
+	// Version 9 retains the host-level verdict made at each watcher analysis.
+	`CREATE TABLE candidate_guard (t INTEGER PRIMARY KEY, reason TEXT NOT NULL, known INTEGER NOT NULL);`,
 }
 
 // Store is the watcher's database. Its methods are safe for concurrent use;
@@ -248,6 +259,7 @@ func (s *Store) Prune(ctx context.Context, now time.Time) error {
 		{"DELETE FROM wl_1h WHERE t < ?", cut(HourRetention)},
 		{"DELETE FROM event WHERE t < ?", cut(EventRetention)},
 		{"DELETE FROM snapshot WHERE t < ?", cut(EventRetention)},
+		{"DELETE FROM candidate_guard WHERE t < ?", cut(BoxMinuteRetention)},
 		{"DELETE FROM resize WHERE t < ?", cut(EventRetention)},
 		{"DELETE FROM run WHERE end < ?", cut(HourRetention)},
 		{"DELETE FROM workload WHERE last_seen < ? AND id NOT IN (SELECT wid FROM wl_1h)", cut(HourRetention)},

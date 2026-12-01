@@ -75,6 +75,18 @@ else
 	tools_refresh() { :; }
 fi
 
+if [ "${SNUGBOX_VM_OFFLINE:-0}" = 1 ]; then
+	tools_refresh() { :; }
+	if command -v dpkg >/dev/null 2>&1; then
+		pkg_install() { dpkg -i "$1"; }
+		tool_install() { DEBIAN_FRONTEND=noninteractive apt-get --no-download install -y -qq --no-install-recommends "$1"; }
+	else
+		pkg_install() { rpm -U --replacepkgs "$1"; }
+		pkg_remove() { rpm -e snugbox; }
+		tool_install() { rpm -q "$1"; }
+	fi
+fi
+
 # A memory hog as a service, so the audit and the live tests have a
 # workload that holds real pages.
 hog=snugbox-vm-hog.service

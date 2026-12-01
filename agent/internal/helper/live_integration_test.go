@@ -1371,12 +1371,20 @@ func needDocker(t *testing.T) {
 	}
 }
 
-// dockerRun starts a container from busybox that sleeps, and removes it
+// sleepImage permits a preloaded local sleep fixture in egress-isolated guests.
+func sleepImage() string {
+	if image := os.Getenv("SNUGBOX_TEST_IMAGE"); image != "" {
+		return image
+	}
+	return "busybox:1.37"
+}
+
+// dockerRun starts a container that sleeps, and removes it
 // after the test. It returns the container's full ID.
 func dockerRun(t *testing.T, name string) string {
 	t.Helper()
 	_ = exec.Command("docker", "rm", "-f", name).Run()
-	out, err := exec.Command("docker", "run", "-d", "--quiet", "--name", name, "busybox:1.37", "sleep", "3600").Output()
+	out, err := exec.Command("docker", "run", "-d", "--quiet", "--name", name, sleepImage(), "sleep", "3600").Output()
 	if err != nil {
 		t.Fatalf("docker run: %v", err)
 	}
@@ -1441,7 +1449,7 @@ func TestLiveComposeOverride(t *testing.T) {
 	}
 	project := path.Base(dir)
 	compose := path.Join(dir, "compose.yaml")
-	if err := os.WriteFile(compose, []byte("services:\n  app:\n    image: busybox:1.37\n    command: sleep 3600\n"), 0o644); err != nil {
+	if err := os.WriteFile(compose, []byte(fmt.Sprintf("services:\n  app:\n    image: %q\n    command: sleep 3600\n", sleepImage())), 0o644); err != nil {
 		t.Fatal(err)
 	}
 	sh(t, "chown", "-R", "nobody:nogroup", dir)

@@ -1,0 +1,36 @@
+{
+  "timeline": {
+    "from": "2026-11-08T02:01:00Z",
+    "to": "2026-11-08T02:02:00Z",
+    "cadence_seconds": 10,
+    "resolution_seconds": 60,
+    "display_bucket_seconds": 60,
+    "samples": 6,
+    "expected_samples": 6,
+    "coverage": 1,
+    "gaps": [],
+    "points": [
+      {
+        "time": "2026-11-08T02:01:00Z",
+        "host_hard_bytes": 3416451258,
+        "working_set_bytes": 3416451258
+      }
+    ],
+    "selected": {
+      "time": "2026-11-08T02:01:00Z",
+      "host_hard_bytes": 3416451258,
+      "working_set_bytes": 3416451258,
+      "contributors": [],
+      "attribution": "Only minute maxima and independent hourly workload summaries remain. Simultaneous contributions are unavailable."
+    }
+  },
+  "details": [
+    {
+      "time": "2026-11-08T02:01:00Z",
+      "host_hard_bytes": 3416451258,
+      "working_set_bytes": 3416451258,
+      "contributors": [],
+      "attribution": "Only minute maxima and independent hourly workload summaries remain. Simultaneous contributions are unavailable."
+    }
+  ]
+}

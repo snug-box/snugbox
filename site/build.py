@@ -172,7 +172,7 @@ def build_docs(css_url: str, sprite: str) -> list[str]:
     pages = {index: "/docs/"}
     for source in sorted(docs.rglob("*.md")):
         path = source.relative_to(docs)
-        if path.parts[0] in {"adr", "maintaining.md"}:
+        if path.parts[0] in {"adr", "maintaining.md", "local-handoff.md", "local-evidence"}:
             continue
         slug = path.parent if path.name == "README.md" else path.with_suffix("")
         pages[source] = f"/docs/{slug.as_posix()}/"
@@ -252,6 +252,8 @@ def main() -> None:
     if OUT.exists():
         shutil.rmtree(OUT)
     (OUT / "assets").mkdir(parents=True)
+    shutil.copytree(ROOT.parent / "agent/internal/dashboard/web", OUT / "sample")
+    shutil.copytree(SRC / "media", OUT / "media")
     (OUT / "fonts").mkdir()
     (OUT / "assets" / css_name).write_text(css, encoding="utf-8")
     (OUT / "fonts" / font_name).write_bytes(font)

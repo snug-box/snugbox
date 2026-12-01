@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"math"
 	"slices"
 	"strings"
 	"testing"
@@ -206,6 +207,41 @@ func TestSample(t *testing.T) {
 	}
 	if len(s.Workloads) != 4 {
 		t.Errorf("%d workloads sampled", len(s.Workloads))
+	}
+}
+
+func TestSampleCgroupCPUUsage(t *testing.T) {
+	const dir = "sys/fs/cgroup/system.slice/nginx.service"
+	const maxUsec = math.MaxInt64 / 1000
+	tests := []struct {
+		name    string
+		counter string
+		want    time.Duration
+		present bool
+	}{
+		{name: "missing", counter: "system_usec 200\n"},
+		{name: "zero", counter: "usage_usec 0\n", present: true},
+		{name: "ordinary", counter: "usage_usec 1400\n", want: 1400 * time.Microsecond, present: true},
+		{name: "largest representable", counter: fmt.Sprintf("usage_usec %d\n", maxUsec), want: maxUsec * time.Microsecond, present: true},
+		{name: "saturates", counter: fmt.Sprintf("usage_usec %d\n", maxUsec+1), want: maxUsec * time.Microsecond, present: true},
+		{name: "largest unsigned", counter: fmt.Sprintf("usage_usec %d\n", uint64(math.MaxUint64)), want: maxUsec * time.Microsecond, present: true},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			fsys := fixture()
+			fsys[dir+"/cpu.stat"] = file(tt.counter)
+			c, err := New(Options{FS: fsys, PageSize: 4096})
+			if err != nil {
+				t.Fatal(err)
+			}
+			if err := c.Discover(context.Background()); err != nil {
+				t.Fatal(err)
+			}
+			u := c.Sample(time.Now()).Workloads["/system.slice/nginx.service"]
+			if u.CPU != tt.want || u.HasCPU != tt.present {
+				t.Errorf("CPU = %v, available = %t, want %v, %t", u.CPU, u.HasCPU, tt.want, tt.present)
+			}
+		})
 	}
 }
 

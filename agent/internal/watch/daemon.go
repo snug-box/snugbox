@@ -127,8 +127,9 @@ func (d *Daemon) Paused() bool {
 	return err == nil
 }
 
-// Run samples until ctx ends.
-func (d *Daemon) Run(ctx context.Context) error {
+// Run samples until ctx ends. After the first collection and maintenance
+// cycle it calls afterStartup once, when supplied.
+func (d *Daemon) Run(ctx context.Context, afterStartup func()) error {
 	log := d.deps.Log
 	c := d.deps.Collector
 	if err := c.Discover(ctx); err != nil {
@@ -195,6 +196,10 @@ func (d *Daemon) Run(ctx context.Context) error {
 		if start.Sub(lastProvider) >= ProviderEvery {
 			d.refreshProvider(ctx)
 			lastProvider = start
+		}
+		if afterStartup != nil {
+			afterStartup()
+			afterStartup = nil
 		}
 		timer.Reset(max(d.interval-took, time.Second))
 	}
