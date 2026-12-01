@@ -136,17 +136,25 @@ func usable(p Plan, b Box, current *Plan) uint64 {
 }
 
 func (c *Catalogue) fits(p Plan, snug uint64, b Box, current *Plan) bool {
-	if usable(p, b, current) < snug || float64(p.VCPUs) < b.CPUQ95 {
-		return false
-	}
-	if b.DiskUsed > 0 && float64(p.Disk) < DiskMargin*float64(b.DiskUsed) {
-		return false
-	}
+	n := c.Requirements(p.ProviderID, snug, b)
+	return usable(p, b, current) >= n.RAM && float64(p.VCPUs) >= n.CPU && p.Disk >= n.Disk && p.Transfer >= n.Transfer
+}
+
+// Requirements are expressed in the same units as the catalogue. A zero
+// disk or transfer observation keeps the catalogue's existing unknown policy.
+type Requirements struct {
+	RAM      uint64  `json:"ram_bytes"`
+	CPU      float64 `json:"cpu_cores"`
+	Disk     uint64  `json:"disk_bytes"`
+	Transfer uint64  `json:"transfer_bytes"`
+}
+
+func (c *Catalogue) Requirements(provider string, snug uint64, b Box) Requirements {
 	traffic := b.EgressMonthly
-	if prov, ok := c.Provider(p.ProviderID); ok && prov.TransferCountsInbound {
+	if prov, ok := c.Provider(provider); ok && prov.TransferCountsInbound {
 		traffic += b.IngressMonthly
 	}
-	return traffic == 0 || float64(p.Transfer) >= TransferMargin*float64(traffic)
+	return Requirements{RAM: snug, CPU: b.CPUQ95, Disk: uint64(math.Ceil(DiskMargin * float64(b.DiskUsed))), Transfer: uint64(math.Ceil(TransferMargin * float64(traffic)))}
 }
 
 // Advise returns, for each provider, the cheapest available plan that fits,

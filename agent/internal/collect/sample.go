@@ -45,14 +45,17 @@ func (c *Collector) sampleBox() model.BoxUsage {
 		b.SwapFree = mi.Get("SwapFree")
 	}
 	if raw, err := c.read("proc/vmstat"); err != nil {
+		b.MissingOOM, b.MissingSwap = true, true
 		c.gap("/proc/vmstat", err)
 	} else {
 		vm, _ := kernel.ParseStat(raw)
 		var ok bool
 		if b.SwapIns, ok = vm["pswpin"]; !ok {
+			b.MissingSwap = true
 			c.gap("/proc/vmstat pswpin", errors.New("counter unavailable"))
 		}
 		if b.OOMKills, ok = vm["oom_kill"]; !ok {
+			b.MissingOOM = true
 			c.gap("/proc/vmstat oom_kill", errors.New("counter unavailable"))
 		}
 	}

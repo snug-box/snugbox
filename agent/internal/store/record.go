@@ -28,6 +28,16 @@ type minuteAcc struct {
 	swapinIntervals      int
 	intervals            int
 	swapinBytes, oomKill uint64
+	guardMask            int
+	uncalMax             uint64
+	cpuMax               float64
+}
+
+// The cohort survives an intermediate Flush in the same minute. A restart
+// that splits a minute leaves its peak comparison explicitly unknown.
+type minuteCohort struct {
+	t, start int64
+	summary  model.Summary
 }
 
 type wlHourAcc struct {
@@ -69,6 +79,7 @@ type Recorder struct {
 	prev      *model.Sample
 	rise      model.RiseTracker
 	minute    *minuteAcc
+	cohort    minuteCohort
 	hour      *hourAcc
 	lastFlush time.Time
 	runs      map[string]*openRun
@@ -130,18 +141,23 @@ func (r *Recorder) Add(ctx context.Context, s model.Sample, p model.Point, ws ma
 
 func (r *Recorder) add(ctx context.Context, tx *sql.Tx, s model.Sample, p model.Point, ws map[string]model.Workload) error {
 	t := s.Time.Unix()
-	if err := r.syncWorkloads(ctx, tx, t, s, ws); err != nil {
-		return err
-	}
 	b := s.Box
 	swapUsed := uint64(0)
 	if b.SwapTotal > b.SwapFree {
 		swapUsed = b.SwapTotal - b.SwapFree
 	}
-	if _, err := tx.ExecContext(ctx, `INSERT OR REPLACE INTO box_10s (t, hard, total, hot, kother, cur_sum, mem_total, mem_avail, swap_used, psi_some, psi_full)
-		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`, t, p.HardTotal, p.Total, p.HotFile, p.KernelOther, p.CurrentSum,
-		b.MemTotal, b.MemAvailable, swapUsed, b.PressureSome.Microseconds(), b.PressureFull.Microseconds()); err != nil {
+	insert, err := tx.ExecContext(ctx, `INSERT INTO box_10s (t, hard, total, hot, kother, cur_sum, mem_total, mem_avail, swap_used, psi_some, psi_full)
+		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) ON CONFLICT(t) DO NOTHING`, t, p.HardTotal, p.Total, p.HotFile, p.KernelOther, p.CurrentSum,
+		b.MemTotal, b.MemAvailable, swapUsed, b.PressureSome.Microseconds(), b.PressureFull.Microseconds())
+	if err != nil {
 		return fmt.Errorf("store: box row: %w", err)
+	}
+	inserted, err := insert.RowsAffected()
+	if err != nil || inserted == 0 {
+		return err
+	}
+	if err := r.syncWorkloads(ctx, tx, t, s, ws); err != nil {
+		return err
 	}
 	ins, err := tx.PrepareContext(ctx, "INSERT OR REPLACE INTO wl_10s (wid, t, ws, hard, hot, cur) VALUES (?, ?, ?, ?, ?, ?)")
 	if err != nil {
@@ -257,7 +273,10 @@ func (r *Recorder) accumulate(ctx context.Context, tx *sql.Tx, s model.Sample, p
 		r.minute = nil
 	}
 	if r.minute == nil {
-		r.minute = &minuteAcc{t: minute}
+		r.minute = &minuteAcc{t: minute, guardMask: 7, hasPSI: true}
+	}
+	if r.cohort.summary.Workloads == nil || r.cohort.t != minute {
+		r.cohort = minuteCohort{t: minute, start: s.Time.Unix(), summary: model.Summary{Workloads: make(map[string]model.WorkloadSummary)}}
 	}
 	if r.hour != nil && r.hour.t != hour {
 		if err := r.flushHour(ctx, tx); err != nil {
@@ -278,6 +297,11 @@ func (r *Recorder) accumulate(ctx context.Context, tx *sql.Tx, s model.Sample, p
 	var peaked, uncal uint64
 	for id, wp := range p.Workloads {
 		if s.Workloads[id].HasPeak {
+			w := r.cohort.summary.Workloads[id]
+			w.CurrentMax = max(w.CurrentMax, wp.Current)
+			r.cohort.summary.Workloads[id] = w
+		}
+		if s.Workloads[id].HasPeak {
 			peaked += wp.Current
 		}
 		if wp.Pressured {
@@ -288,8 +312,19 @@ func (r *Recorder) accumulate(ctx context.Context, tx *sql.Tx, s model.Sample, p
 		}
 	}
 	m.peakCurMax = max(m.peakCurMax, peaked)
+	r.cohort.summary.PeakCurrentMax = max(r.cohort.summary.PeakCurrentMax, peaked)
+	m.uncalMax = max(m.uncalMax, uncal)
 	m.riseMax = max(m.riseMax, r.rise.Add(s.Time, p.Total, p.StartupGrowth))
-	m.hasPSI = s.Box.HasPressure
+	m.hasPSI = m.hasPSI && s.Box.HasPressure
+	if !s.Box.HasPressure {
+		m.guardMask &^= 1
+	}
+	if s.Box.MissingOOM {
+		m.guardMask &^= 2
+	}
+	if s.Box.MissingSwap {
+		m.guardMask &^= 4
+	}
 
 	addValue(h.total, float64(p.Total))
 	addValue(h.hot, float64(p.HotFile))
@@ -308,7 +343,9 @@ func (r *Recorder) accumulate(ctx context.Context, tx *sql.Tx, s model.Sample, p
 		}
 		m.oomKill += delta(a.OOMKills, b.OOMKills)
 		if b.CPUTotal > a.CPUTotal && b.CPUBusy >= a.CPUBusy {
-			addValue(h.cpu, float64(b.CPUBusy-a.CPUBusy)/float64(b.CPUTotal-a.CPUTotal)*float64(r.cpus))
+			cores := float64(b.CPUBusy-a.CPUBusy) / float64(b.CPUTotal-a.CPUTotal) * float64(r.cpus)
+			addValue(h.cpu, cores)
+			m.cpuMax = max(m.cpuMax, cores)
 		}
 	}
 	for id, wp := range p.Workloads {
@@ -375,18 +412,28 @@ func boolInt(b bool) int {
 
 func (r *Recorder) writeMinute(ctx context.Context, tx *sql.Tx) error {
 	m := r.minute
+	for id, w := range r.cohort.summary.Workloads {
+		u := r.prev.Workloads[id]
+		w.PeakAtEnd, w.Peak = u.HasPeak, u.Peak
+		r.cohort.summary.Workloads[id] = w
+	}
+	peakSum, peakSampled := model.KernelPeaks(r.cohort.summary)
 	_, err := tx.ExecContext(ctx, `INSERT INTO box_1m (t, samples, hard_max, total_max, hot_max, cur_sum_max, peak_cur_max, rise_max,
-			psi_full_us, has_psi, swapin_intervals, intervals, swapin_bytes, oom_kills)
-		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+		psi_full_us, has_psi, swapin_intervals, intervals, swapin_bytes, oom_kills,evidence_start,peak_sum,peak_sampled,guard_mask,uncal_max,cpu_max)
+		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
 		ON CONFLICT (t) DO UPDATE SET samples = samples + excluded.samples,
 			hard_max = MAX(hard_max, excluded.hard_max), total_max = MAX(total_max, excluded.total_max),
 			hot_max = MAX(hot_max, excluded.hot_max), cur_sum_max = MAX(cur_sum_max, excluded.cur_sum_max),
 			peak_cur_max = MAX(peak_cur_max, excluded.peak_cur_max), rise_max = MAX(rise_max, excluded.rise_max),
-			psi_full_us = psi_full_us + excluded.psi_full_us, has_psi = excluded.has_psi,
+			psi_full_us = psi_full_us + excluded.psi_full_us, has_psi = has_psi AND excluded.has_psi,
+			peak_sum=CASE WHEN evidence_start=excluded.evidence_start THEN excluded.peak_sum END,
+			peak_sampled=CASE WHEN evidence_start=excluded.evidence_start THEN excluded.peak_sampled END,
+			guard_mask=guard_mask & excluded.guard_mask, uncal_max=MAX(uncal_max,excluded.uncal_max),cpu_max=MAX(cpu_max,excluded.cpu_max),
 			swapin_intervals = swapin_intervals + excluded.swapin_intervals, intervals = intervals + excluded.intervals,
 			swapin_bytes = swapin_bytes + excluded.swapin_bytes, oom_kills = oom_kills + excluded.oom_kills`,
 		m.t, m.samples, m.hardMax, m.totalMax, m.hotMax, m.curSumMax, m.peakCurMax, m.riseMax,
-		m.psiFull.Microseconds(), boolInt(m.hasPSI), m.swapinIntervals, m.intervals, m.swapinBytes, m.oomKill)
+		m.psiFull.Microseconds(), boolInt(m.hasPSI), m.swapinIntervals, m.intervals, m.swapinBytes, m.oomKill,
+		r.cohort.start, peakSum, peakSampled, m.guardMask, m.uncalMax, m.cpuMax)
 	if err != nil {
 		return fmt.Errorf("store: minute row: %w", err)
 	}
@@ -404,7 +451,7 @@ func (r *Recorder) Flush(ctx context.Context) error {
 		if err := r.writeMinute(ctx, tx); err != nil {
 			return errors.Join(err, tx.Rollback())
 		}
-		r.minute = &minuteAcc{t: r.minute.t}
+		r.minute = nil
 	}
 	if r.hour != nil {
 		if err := r.flushHour(ctx, tx); err != nil {

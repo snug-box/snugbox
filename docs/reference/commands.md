@@ -39,6 +39,43 @@ sudo snugbox audit --share
 | `--offline` |  | don't ask the cloud metadata service which provider this is |
 | `--share` |  | also write a share card with every name removed, as snugbox-card.svg and snugbox-card.txt |
 
+## snugbox candidate
+
+Check a frozen plan against a later workload cycle.
+
+```text
+snugbox candidate
+```
+
+## snugbox candidate check
+
+Evaluate later evidence and print a redacted local report.
+
+```text
+snugbox candidate check proposal.json [flags]
+```
+
+| Flag | Default | Does |
+| --- | --- | --- |
+| `--json` |  | write the same redacted result as JSON |
+| `--preview-from` |  | inspect an earlier window as a historical preview |
+| `--ran-at` |  | operator-confirmed workload run timestamp with offset |
+
+## snugbox candidate freeze
+
+Save a private, read-only plan proposal.
+
+```text
+snugbox candidate freeze provider/plan proposal.json [flags]
+```
+
+| Flag | Default | Does |
+| --- | --- | --- |
+| `--from` |  | start of the next critical window, RFC3339 |
+| `--timezone` | `UTC` | operator's IANA timezone |
+| `--to` |  | exclusive end of the next critical window, RFC3339 |
+| `--workload` |  | exact watcher workload ID to verify |
+
 ## snugbox doctor
 
 Check the kernel, cgroups, pressure files, zswap, virtualisation and permissions.
@@ -86,6 +123,22 @@ sudo snugbox fit --keep 20261031-103015-service-limits
 | `--status` |  | show the fixes applied, being verified or watched |
 | `--yes` |  | apply without asking first, for scripts |
 
+## snugbox history
+
+Inspect synchronized host and workload memory from the watcher.
+
+```text
+snugbox history [flags]
+```
+
+| Flag | Default | Does |
+| --- | --- | --- |
+| `--at` |  | select an observation instead of the peak |
+| `--compare` |  | also inspect the preceding window of the same duration |
+| `--from` |  | start of the window with RFC3339 timezone offset |
+| `--json` |  | write the timeline and selection as JSON |
+| `--to` |  | exclusive end of the window with RFC3339 timezone offset |
+
 ## snugbox pause
 
 Stop all fixes and all hub traffic until snugbox resume.
@@ -121,6 +174,7 @@ sudo snugbox plan --provider hetzner
 
 | Flag | Default | Does |
 | --- | --- | --- |
+| `--explain` |  | show one provider/plan's constraints and bundled price as JSON |
 | `--for` | `1m0s` | how long to sample first, from 10s to 1h |
 | `--offline` |  | don't ask the cloud metadata service which provider this is |
 | `--provider` |  | show only this provider: digitalocean, hetzner, linode, vultr or aws |

@@ -7,6 +7,8 @@ import (
 	"net"
 	"net/http"
 	"slices"
+	"snugbox.dev/snugbox/agent/internal/candidate"
+	"snugbox.dev/snugbox/agent/internal/investigate"
 	"strconv"
 	"time"
 
@@ -24,10 +26,38 @@ func (d *Daemon) Handler() http.Handler {
 	mux.HandleFunc("GET /v1/status", d.handleStatus)
 	mux.HandleFunc("GET /v1/result", d.handleResult)
 	mux.HandleFunc("GET /v1/live", d.handleLive)
+	mux.HandleFunc("GET /v1/timeline", d.handleTimeline)
+	mux.HandleFunc("GET /v1/candidate-evidence", d.handleCandidateEvidence)
 	mux.HandleFunc("GET /v1/events", d.handleEvents)
 	mux.HandleFunc("GET /v1/changes", d.handleChanges)
 	mux.HandleFunc("GET /v1/report", d.handleReport)
 	return mux
+}
+
+func (d *Daemon) handleTimeline(w http.ResponseWriter, r *http.Request) {
+	q := r.URL.Query()
+	from, errFrom := time.Parse(time.RFC3339, q.Get("from"))
+	to, errTo := time.Parse(time.RFC3339, q.Get("to"))
+	window := investigate.Window{From: from, To: to}
+	if errFrom != nil || errTo != nil || window.Validate() != nil {
+		d.writeError(w, 400, "choose an RFC3339 window of up to 30 days")
+		return
+	}
+	var at *time.Time
+	if v := q.Get("at"); v != "" {
+		t, err := time.Parse(time.RFC3339, v)
+		if err != nil || t.Before(from) || !t.Before(to) || t.Nanosecond() != 0 {
+			d.writeError(w, 400, "choose a whole-second timestamp within the window")
+			return
+		}
+		at = &t
+	}
+	view, err := d.st.Timeline(r.Context(), window, at, d.interval)
+	if err != nil {
+		d.writeError(w, 500, err.Error())
+		return
+	}
+	d.writeJSON(w, 200, view)
 }
 
 // reportEvents is the most events one report carries; a period with more
@@ -125,6 +155,11 @@ func (d *Daemon) writeError(w http.ResponseWriter, status int, msg string) {
 }
 
 func (d *Daemon) handleStatus(w http.ResponseWriter, r *http.Request) {
+	historyID, err := d.st.Meta(r.Context(), "history_id")
+	if err != nil {
+		d.writeError(w, 500, err.Error())
+		return
+	}
 	size, err := d.st.Size(r.Context())
 	if err != nil {
 		d.writeError(w, http.StatusInternalServerError, err.Error())
@@ -136,10 +171,46 @@ func (d *Daemon) handleStatus(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	d.mu.RLock()
-	st := localapi.Status{Version: version.Version, Started: d.started, Paused: d.Paused(), Interval: d.interval, LastSample: d.last.Time,
+	st := localapi.Status{HistoryID: historyID, Version: version.Version, Started: d.started, Paused: d.Paused(), Interval: d.interval, LastSample: d.last.Time,
 		Workloads: len(d.last.Workloads), StoreBytes: size, WatchStart: start, Analysed: d.result != nil}
 	d.mu.RUnlock()
 	d.writeJSON(w, http.StatusOK, st)
+}
+
+func (d *Daemon) handleCandidateEvidence(w http.ResponseWriter, r *http.Request) {
+	q := r.URL.Query()
+	from, ferr := time.Parse(time.RFC3339, q.Get("from"))
+	to, terr := time.Parse(time.RFC3339, q.Get("to"))
+	cutoff, cerr := time.Parse(time.RFC3339Nano, q.Get("cutoff"))
+	window := investigate.Window{From: from, To: to}
+	if ferr != nil || terr != nil || cerr != nil || window.Validate() != nil || window.To.Sub(window.From) > candidate.MaxCriticalWindow || !from.After(cutoff) || len(q.Get("workload")) > 1024 {
+		d.writeError(w, 400, "choose a critical window after the cutoff and at most 24 hours long")
+		return
+	}
+	d.mu.RLock()
+	cadence := d.interval
+	d.mu.RUnlock()
+	e, err := d.st.CandidateEvidence(r.Context(), window, cutoff, d.deps.Now(), q.Get("workload"), cadence)
+	if err != nil {
+		d.writeError(w, 500, err.Error())
+		return
+	}
+	if latest := d.Result(); latest != nil && !cutoff.IsZero() && !latest.Ended.Before(from) && latest.Ended.Before(to) && e.Guard == nil {
+		u := latest.Estimate.Upward
+		var reason string
+		switch {
+		case u.Kills():
+			reason = "The original host's latest audit reports recent or undated out-of-memory kills."
+		case u.Pressure():
+			reason = "The original host's latest audit reports sustained memory pressure."
+		case u.Swapping():
+			reason = "The original host's latest audit reports repeated swap-in."
+		}
+		if reason != "" {
+			e.Guard = &candidate.Guard{At: latest.Ended, Reason: reason}
+		}
+	}
+	d.writeJSON(w, 200, e)
 }
 
 func (d *Daemon) handleResult(w http.ResponseWriter, _ *http.Request) {

@@ -139,6 +139,15 @@ var migrations = []string{
 	// Version 7 replays retained samples with correctLegacyRises in the
 	// same transaction that advances the version.
 	"",
+	// Version 8 records a few scalars per minute used for prospective plan
+	// checks. NULL distinguishes earlier rows and incomplete peak cohorts.
+	`ALTER TABLE box_1m ADD COLUMN evidence_start INTEGER;
+	ALTER TABLE box_1m ADD COLUMN peak_sum INTEGER;
+	ALTER TABLE box_1m ADD COLUMN peak_sampled INTEGER;
+	ALTER TABLE box_1m ADD COLUMN guard_mask INTEGER;
+	ALTER TABLE box_1m ADD COLUMN uncal_max INTEGER;
+	ALTER TABLE box_1m ADD COLUMN cpu_max REAL;
+	INSERT INTO meta(key,value) VALUES('history_id',lower(hex(randomblob(16))));`,
 }
 
 // Store is the watcher's database. Its methods are safe for concurrent use;

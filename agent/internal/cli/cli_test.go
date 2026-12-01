@@ -16,6 +16,7 @@ import (
 	"time"
 
 	"snugbox.dev/snugbox/agent/internal/audit"
+	"snugbox.dev/snugbox/agent/internal/candidate"
 	"snugbox.dev/snugbox/agent/internal/collect"
 	"snugbox.dev/snugbox/agent/internal/doctor"
 	"snugbox.dev/snugbox/agent/internal/helperapi"
@@ -99,6 +100,7 @@ func (h *harness) expect(t *testing.T, code int, args []string, want ...string) 
 // fakeWatcher answers the local API with fixed values and records what it
 // was asked.
 type fakeWatcher struct {
+	evidence *candidate.Evidence
 	mu       sync.Mutex
 	status   localapi.Status
 	result   *audit.Result
@@ -113,6 +115,8 @@ func (w *fakeWatcher) ServeHTTP(rw http.ResponseWriter, r *http.Request) {
 	w.requests = append(w.requests, r.URL.RequestURI())
 	var v any
 	switch r.URL.Path {
+	case "/v1/candidate-evidence":
+		v = w.evidence
 	case "/v1/status":
 		v = w.status
 	case "/v1/report":
